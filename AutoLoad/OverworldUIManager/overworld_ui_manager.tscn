@@ -1,0 +1,708 @@
+[gd_scene format=3 uid="uid://xjn14umejvbc"]
+
+[ext_resource type="Script" uid="uid://cutwelh5jjruo" path="res://AutoLoad/OverworldUIManager/overworld_ui_manager.gd" id="1_5qqkb"]
+[ext_resource type="Script" uid="uid://cyylbgiiont5x" path="res://AutoLoad/OverworldUIManager/menu_ui.gd" id="1_33eu8"]
+[ext_resource type="Texture2D" uid="uid://dsvcidgd41xhe" path="res://Assets/Sprites/Soul/spr_heartsmall_0.png" id="2_w2avx"]
+[ext_resource type="FontFile" uid="uid://d31twws3u3yu6" path="res://Assets/Fonts/CryptOfTomorrow.ttf" id="3_5qqkb"]
+[ext_resource type="FontFile" uid="uid://dikrc3m71s6gk" path="res://Assets/Fonts/DTM-Sans.otf" id="3_33eu8"]
+[ext_resource type="Script" uid="uid://bkxbqxl7t3dhq" path="res://AutoLoad/OverworldUIManager/info_panel.gd" id="3_udkdt"]
+[ext_resource type="Script" uid="uid://cdebotn1e881m" path="res://AutoLoad/OverworldUIManager/item_panel.gd" id="5_3ljrn"]
+[ext_resource type="Script" uid="uid://cdoo3wu4utg1w" path="res://AutoLoad/OverworldUIManager/stat_panel.gd" id="6_wpc4n"]
+[ext_resource type="Script" uid="uid://depjl76pwo1ld" path="res://AutoLoad/OverworldUIManager/call_panel.gd" id="7_urk4g"]
+[ext_resource type="PackedScene" uid="uid://b5y1tq7tiehvx" path="res://AutoLoad/OverworldUIManager/BoxItem/box_item.tscn" id="11_8yisy"]
+[ext_resource type="Script" uid="uid://bihqpxti34vl1" path="res://AutoLoad/OverworldUIManager/box_ui.gd" id="11_v1xt8"]
+[ext_resource type="Script" uid="uid://bw2asvi0dvh74" path="res://AutoLoad/OverworldUIManager/save_ui.gd" id="12_v1xt8"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_w2avx"]
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 5
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_3ljrn"]
+font = ExtResource("3_5qqkb")
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_udkdt"]
+bg_color = Color(0, 0, 0, 0)
+border_width_left = 1
+border_width_right = 1
+border_color = Color(1, 1, 1, 1)
+
+[sub_resource type="LabelSettings" id="LabelSettings_rea5g"]
+font = ExtResource("3_33eu8")
+font_size = 27
+
+[node name="OverworldUIManager" type="CanvasLayer" unique_id=238867649 node_paths=PackedStringArray("menu_ui", "box_ui", "save_ui")]
+script = ExtResource("1_5qqkb")
+menu_ui = NodePath("MenuUI")
+box_ui = NodePath("BoxUI")
+save_ui = NodePath("SaveUI")
+
+[node name="MenuUI" type="Control" parent="." unique_id=2023513197 node_paths=PackedStringArray("player_ui_soul", "info_panel", "select_panel", "item_panel", "stat_panel", "call_panel", "select_panel_item_label", "select_panel_call_label")]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("1_33eu8")
+player_ui_soul = NodePath("PlayerSoul")
+info_panel = NodePath("InfoPanel")
+select_panel = NodePath("SelectPanel")
+item_panel = NodePath("ItemPanel")
+stat_panel = NodePath("StatPanel")
+call_panel = NodePath("CallPanel")
+select_panel_item_label = NodePath("SelectPanel/ITEMLabel")
+select_panel_call_label = NodePath("SelectPanel/CELLLabel")
+
+[node name="InfoPanel" type="Panel" parent="MenuUI" unique_id=204990908 node_paths=PackedStringArray("name_label", "lv_label", "hp_label", "gold_label")]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 52.0
+offset_right = 174.0
+offset_bottom = 162.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_w2avx")
+script = ExtResource("3_udkdt")
+name_label = NodePath("NameLabel")
+lv_label = NodePath("LvLabel")
+hp_label = NodePath("HpLabel")
+gold_label = NodePath("GoldLabel")
+
+[node name="NameLabel" type="Label" parent="MenuUI/InfoPanel" unique_id=1207681140]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 7.0
+offset_right = 99.0
+offset_bottom = 41.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "PLAYER"
+
+[node name="LvLabel" type="Label" parent="MenuUI/InfoPanel" unique_id=270041266]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 48.0
+offset_right = 104.0
+offset_bottom = 82.0
+text = "lv  1"
+label_settings = SubResource("LabelSettings_3ljrn")
+
+[node name="HpLabel" type="Label" parent="MenuUI/InfoPanel" unique_id=419204376]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 66.0
+offset_right = 104.0
+offset_bottom = 100.0
+text = "hp  20/20"
+label_settings = SubResource("LabelSettings_3ljrn")
+
+[node name="GoldLabel" type="Label" parent="MenuUI/InfoPanel" unique_id=1987708384]
+layout_mode = 0
+offset_left = 14.0
+offset_top = 84.0
+offset_right = 104.0
+offset_bottom = 118.0
+text = "g   0"
+label_settings = SubResource("LabelSettings_3ljrn")
+
+[node name="SelectPanel" type="Panel" parent="MenuUI" unique_id=176634624]
+layout_mode = 0
+offset_left = 32.0
+offset_top = 168.0
+offset_right = 174.0
+offset_bottom = 316.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_w2avx")
+
+[node name="ITEMLabel" type="Label" parent="MenuUI/SelectPanel" unique_id=929176588]
+layout_mode = 0
+offset_left = 52.0
+offset_top = 19.0
+offset_right = 137.0
+offset_bottom = 53.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "ITEM"
+
+[node name="STATLabel" type="Label" parent="MenuUI/SelectPanel" unique_id=1210839296]
+layout_mode = 0
+offset_left = 52.0
+offset_top = 55.0
+offset_right = 137.0
+offset_bottom = 89.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "STAT"
+
+[node name="CELLLabel" type="Label" parent="MenuUI/SelectPanel" unique_id=2095291100]
+layout_mode = 0
+offset_left = 52.0
+offset_top = 91.0
+offset_right = 137.0
+offset_bottom = 125.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "CELL"
+
+[node name="ItemPanel" type="Panel" parent="MenuUI" unique_id=1007487693 node_paths=PackedStringArray("item_player_ui_soul", "use_action_marker", "info_action_marker", "drop_action_marker")]
+visible = false
+layout_mode = 0
+offset_left = 188.0
+offset_top = 52.0
+offset_right = 534.0
+offset_bottom = 414.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_w2avx")
+script = ExtResource("5_3ljrn")
+item_player_ui_soul = NodePath("ItemPlayerSoul")
+use_action_marker = NodePath("USELabel/Marker2D")
+info_action_marker = NodePath("INFOLabel/Marker2D")
+drop_action_marker = NodePath("DROPLabel/Marker2D")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MenuUI/ItemPanel" unique_id=300713190]
+layout_mode = 0
+offset_left = 44.0
+offset_top = 27.0
+offset_right = 313.0
+offset_bottom = 320.0
+theme_override_constants/separation = -2
+
+[node name="ItemLabel0" type="Label" parent="MenuUI/ItemPanel/VBoxContainer" unique_id=1535071572]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Monster Candy"
+
+[node name="ItemLabel1" type="Label" parent="MenuUI/ItemPanel/VBoxContainer" unique_id=2146088746]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Monster Candy"
+
+[node name="ItemLabel2" type="Label" parent="MenuUI/ItemPanel/VBoxContainer" unique_id=800745914]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Monster Candy"
+
+[node name="ItemLabel3" type="Label" parent="MenuUI/ItemPanel/VBoxContainer" unique_id=488330547]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Monster Candy"
+
+[node name="ItemLabel4" type="Label" parent="MenuUI/ItemPanel/VBoxContainer" unique_id=2069069531]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Monster Candy"
+
+[node name="ItemLabel5" type="Label" parent="MenuUI/ItemPanel/VBoxContainer" unique_id=1491122415]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Monster Candy"
+
+[node name="ItemLabel6" type="Label" parent="MenuUI/ItemPanel/VBoxContainer" unique_id=1114907688]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Monster Candy"
+
+[node name="ItemLabel7" type="Label" parent="MenuUI/ItemPanel/VBoxContainer" unique_id=653964676]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Monster Candy"
+
+[node name="USELabel" type="Label" parent="MenuUI/ItemPanel" unique_id=854238932]
+layout_mode = 0
+offset_left = 44.0
+offset_top = 307.0
+offset_right = 87.0
+offset_bottom = 341.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "USE"
+
+[node name="Marker2D" type="Marker2D" parent="MenuUI/ItemPanel/USELabel" unique_id=1117159278]
+position = Vector2(-16, 19)
+
+[node name="INFOLabel" type="Label" parent="MenuUI/ItemPanel" unique_id=1860857913]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 307.0
+offset_right = 183.0
+offset_bottom = 341.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "INFO"
+
+[node name="Marker2D" type="Marker2D" parent="MenuUI/ItemPanel/INFOLabel" unique_id=1498587163]
+position = Vector2(-16, 19)
+
+[node name="DROPLabel" type="Label" parent="MenuUI/ItemPanel" unique_id=930713688]
+layout_mode = 0
+offset_left = 254.0
+offset_top = 307.0
+offset_right = 311.0
+offset_bottom = 341.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "DROP"
+
+[node name="Marker2D" type="Marker2D" parent="MenuUI/ItemPanel/DROPLabel" unique_id=1675176468]
+position = Vector2(-16, 19)
+
+[node name="ItemPlayerSoul" type="Sprite2D" parent="MenuUI/ItemPanel" unique_id=2017048049]
+modulate = Color(1, 0, 0, 1)
+position = Vector2(28, 326)
+scale = Vector2(2, 2)
+texture = ExtResource("2_w2avx")
+
+[node name="StatPanel" type="Panel" parent="MenuUI" unique_id=1493440125 node_paths=PackedStringArray("name_label", "lv_label", "hp_label", "at_label", "df_label", "exp_label", "next_label", "weapon_label", "armor_label", "gold_label")]
+visible = false
+layout_mode = 0
+offset_left = 188.0
+offset_top = 52.0
+offset_right = 534.0
+offset_bottom = 470.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_w2avx")
+script = ExtResource("6_wpc4n")
+name_label = NodePath("NAMELabel")
+lv_label = NodePath("LVLabel")
+hp_label = NodePath("HPLabel")
+at_label = NodePath("ATLabel")
+df_label = NodePath("DFLabel")
+exp_label = NodePath("EXPLabel")
+next_label = NodePath("NEXTLabel")
+weapon_label = NodePath("WEAPONLabel")
+armor_label = NodePath("ARMORLabel")
+gold_label = NodePath("GOLDLabel")
+
+[node name="NAMELabel" type="Label" parent="MenuUI/StatPanel" unique_id=1306629060]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 31.0
+offset_right = 137.0
+offset_bottom = 65.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "\"PLAYER\""
+
+[node name="LVLabel" type="Label" parent="MenuUI/StatPanel" unique_id=605876672]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 91.0
+offset_right = 137.0
+offset_bottom = 125.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "LV  1"
+
+[node name="HPLabel" type="Label" parent="MenuUI/StatPanel" unique_id=167687710]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 123.0
+offset_right = 137.0
+offset_bottom = 157.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "HP  20 / 20"
+
+[node name="ATLabel" type="Label" parent="MenuUI/StatPanel" unique_id=919373861]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 187.0
+offset_right = 150.0
+offset_bottom = 221.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "AT  0 (0)"
+
+[node name="DFLabel" type="Label" parent="MenuUI/StatPanel" unique_id=495000601]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 219.0
+offset_right = 150.0
+offset_bottom = 253.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "DF  0 (0)"
+
+[node name="EXPLabel" type="Label" parent="MenuUI/StatPanel" unique_id=260356284]
+layout_mode = 0
+offset_left = 196.0
+offset_top = 187.0
+offset_right = 318.0
+offset_bottom = 221.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "EXP: 0"
+
+[node name="NEXTLabel" type="Label" parent="MenuUI/StatPanel" unique_id=1923874966]
+layout_mode = 0
+offset_left = 196.0
+offset_top = 219.0
+offset_right = 318.0
+offset_bottom = 253.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "NEXT: 10"
+
+[node name="WEAPONLabel" type="Label" parent="MenuUI/StatPanel" unique_id=83831319]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 279.0
+offset_right = 192.0
+offset_bottom = 313.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "WEAPON: Stick"
+
+[node name="ARMORLabel" type="Label" parent="MenuUI/StatPanel" unique_id=1837058259]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 311.0
+offset_right = 101.0
+offset_bottom = 345.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "ARMOR: Bandage"
+
+[node name="GOLDLabel" type="Label" parent="MenuUI/StatPanel" unique_id=545844332]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 351.0
+offset_right = 111.0
+offset_bottom = 385.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "GOLD: 0"
+
+[node name="CallPanel" type="Panel" parent="MenuUI" unique_id=695768145 node_paths=PackedStringArray("call_player_ui_soul")]
+visible = false
+layout_mode = 0
+offset_left = 188.0
+offset_top = 52.0
+offset_right = 534.0
+offset_bottom = 322.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_w2avx")
+script = ExtResource("7_urk4g")
+call_player_ui_soul = NodePath("CallPlayerSoul")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MenuUI/CallPanel" unique_id=475733219]
+layout_mode = 0
+offset_left = 44.0
+offset_top = 27.0
+offset_right = 313.0
+offset_bottom = 320.0
+theme_override_constants/separation = -2
+
+[node name="SelectLabel" type="Label" parent="MenuUI/CallPanel/VBoxContainer" unique_id=1426925162]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Say Hello"
+
+[node name="SelectLabel2" type="Label" parent="MenuUI/CallPanel/VBoxContainer" unique_id=1195117278]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Say Hello"
+
+[node name="SelectLabel3" type="Label" parent="MenuUI/CallPanel/VBoxContainer" unique_id=2131448033]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Say Hello"
+
+[node name="SelectLabel4" type="Label" parent="MenuUI/CallPanel/VBoxContainer" unique_id=2060156553]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Say Hello"
+
+[node name="SelectLabel5" type="Label" parent="MenuUI/CallPanel/VBoxContainer" unique_id=1065510252]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Say Hello"
+
+[node name="SelectLabel6" type="Label" parent="MenuUI/CallPanel/VBoxContainer" unique_id=1874364907]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Say Hello"
+
+[node name="SelectLabel7" type="Label" parent="MenuUI/CallPanel/VBoxContainer" unique_id=148102440]
+layout_mode = 2
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Say Hello"
+
+[node name="CallPlayerSoul" type="Sprite2D" parent="MenuUI/CallPanel" unique_id=1036333311]
+modulate = Color(1, 0, 0, 1)
+texture = ExtResource("2_w2avx")
+
+[node name="PlayerSoul" type="Sprite2D" parent="MenuUI" unique_id=1651095160]
+modulate = Color(1, 0, 0, 1)
+position = Vector2(63, 205)
+scale = Vector2(2, 2)
+texture = ExtResource("2_w2avx")
+
+[node name="BoxUI" type="Control" parent="." unique_id=1094293842 node_paths=PackedStringArray("inventory_item_container", "box_item_container", "soul_cursor", "inventory_maker", "box_maker")]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("11_v1xt8")
+inventory_item_container = NodePath("InventoryMenu")
+box_item_container = NodePath("BoxMenu")
+soul_cursor = NodePath("SoulCursor")
+inventory_maker = NodePath("InventoryPositionMaker")
+box_maker = NodePath("BoxPositionMaker")
+
+[node name="BoxPanel" type="Panel" parent="BoxUI" unique_id=338068669]
+layout_mode = 0
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 626.0
+offset_bottom = 466.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_w2avx")
+
+[node name="INVENTORYLabel" type="Label" parent="BoxUI" unique_id=1265665082]
+layout_mode = 0
+offset_left = 104.0
+offset_top = 29.0
+offset_right = 232.0
+offset_bottom = 63.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "INVENTORY"
+
+[node name="BOXLabel" type="Label" parent="BoxUI" unique_id=40096530]
+layout_mode = 0
+offset_left = 448.0
+offset_top = 29.0
+offset_right = 576.0
+offset_bottom = 63.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "BOX"
+
+[node name="CenterLine" type="Panel" parent="BoxUI" unique_id=951364873]
+layout_mode = 0
+offset_left = 321.0
+offset_top = 94.0
+offset_right = 324.0
+offset_bottom = 394.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_udkdt")
+
+[node name="BottomManageLabel" type="Label" parent="BoxUI" unique_id=262865726]
+layout_mode = 0
+offset_left = 200.0
+offset_top = 405.0
+offset_right = 437.0
+offset_bottom = 439.0
+theme_override_fonts/font = ExtResource("3_33eu8")
+theme_override_font_sizes/font_size = 27
+text = "Press [X] to Finish"
+
+[node name="InventoryMenu" type="VBoxContainer" parent="BoxUI" unique_id=1065601257]
+layout_mode = 0
+offset_left = 37.0
+offset_top = 88.0
+offset_right = 319.0
+offset_bottom = 392.0
+theme_override_constants/separation = 32
+
+[node name="BoxItem0" parent="BoxUI/InventoryMenu" unique_id=589744120 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem1" parent="BoxUI/InventoryMenu" unique_id=262307331 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem2" parent="BoxUI/InventoryMenu" unique_id=1090229038 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem3" parent="BoxUI/InventoryMenu" unique_id=487312498 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem4" parent="BoxUI/InventoryMenu" unique_id=808939039 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem5" parent="BoxUI/InventoryMenu" unique_id=1269445456 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem6" parent="BoxUI/InventoryMenu" unique_id=1341613414 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem7" parent="BoxUI/InventoryMenu" unique_id=299775421 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxMenu" type="VBoxContainer" parent="BoxUI" unique_id=573188972]
+layout_mode = 0
+offset_left = 356.0
+offset_top = 88.0
+offset_right = 603.0
+offset_bottom = 410.0
+theme_override_constants/separation = 32
+
+[node name="BoxItem0" parent="BoxUI/BoxMenu" unique_id=1252676750 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem1" parent="BoxUI/BoxMenu" unique_id=588375288 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem2" parent="BoxUI/BoxMenu" unique_id=137375405 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem3" parent="BoxUI/BoxMenu" unique_id=738405597 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem4" parent="BoxUI/BoxMenu" unique_id=1626974183 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem5" parent="BoxUI/BoxMenu" unique_id=952025966 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem6" parent="BoxUI/BoxMenu" unique_id=301144579 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem7" parent="BoxUI/BoxMenu" unique_id=591994531 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem8" parent="BoxUI/BoxMenu" unique_id=1556809376 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="BoxItem9" parent="BoxUI/BoxMenu" unique_id=1737792561 instance=ExtResource("11_8yisy")]
+layout_mode = 2
+
+[node name="SoulCursor" type="Sprite2D" parent="BoxUI" unique_id=888253018]
+modulate = Color(1, 0, 0, 1)
+position = Vector2(49, 91)
+scale = Vector2(2, 2)
+texture = ExtResource("2_w2avx")
+
+[node name="InventoryPositionMaker" type="Marker2D" parent="BoxUI" unique_id=966321090]
+position = Vector2(49, 91)
+
+[node name="BoxPositionMaker" type="Marker2D" parent="BoxUI" unique_id=1380269401]
+position = Vector2(351, 91)
+
+[node name="SaveUI" type="Control" parent="." unique_id=745503314 node_paths=PackedStringArray("name_label", "lv_label", "time_label", "room_label", "color_control", "options_control", "save_text_label", "soul_cursor", "option1_marker", "option2_marker")]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+script = ExtResource("12_v1xt8")
+name_label = NodePath("ColorControl/NameLabel")
+lv_label = NodePath("ColorControl/LvLabel")
+time_label = NodePath("ColorControl/TimeLabel")
+room_label = NodePath("ColorControl/RoomLabel")
+color_control = NodePath("ColorControl")
+options_control = NodePath("ColorControl/Options")
+save_text_label = NodePath("ColorControl/SavedTextLabel")
+soul_cursor = NodePath("ColorControl/Options/SoulCursor")
+option1_marker = NodePath("ColorControl/Options/Option1Label/Marker2D")
+option2_marker = NodePath("ColorControl/Options/Option2Label/Marker2D")
+
+[node name="Panel" type="Panel" parent="SaveUI" unique_id=783284563]
+layout_mode = 0
+offset_left = 108.0
+offset_top = 118.0
+offset_right = 532.0
+offset_bottom = 292.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_w2avx")
+
+[node name="ColorControl" type="Control" parent="SaveUI" unique_id=1708762569]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="NameLabel" type="Label" parent="SaveUI/ColorControl" unique_id=1688112720]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 139.0
+offset_right = 225.0
+offset_bottom = 173.0
+text = "PLAYER"
+label_settings = SubResource("LabelSettings_rea5g")
+
+[node name="LvLabel" type="Label" parent="SaveUI/ColorControl" unique_id=1306095110]
+layout_mode = 0
+offset_left = 300.0
+offset_top = 139.0
+offset_right = 385.0
+offset_bottom = 173.0
+text = "LV 1"
+label_settings = SubResource("LabelSettings_rea5g")
+
+[node name="TimeLabel" type="Label" parent="SaveUI/ColorControl" unique_id=1225278334]
+layout_mode = 0
+offset_left = 452.0
+offset_top = 139.0
+offset_right = 537.0
+offset_bottom = 173.0
+text = "1:10"
+label_settings = SubResource("LabelSettings_rea5g")
+
+[node name="RoomLabel" type="Label" parent="SaveUI/ColorControl" unique_id=417644389]
+layout_mode = 0
+offset_left = 140.0
+offset_top = 179.0
+offset_right = 346.0
+offset_bottom = 213.0
+text = "Ruins - Entrance"
+label_settings = SubResource("LabelSettings_rea5g")
+
+[node name="Options" type="Control" parent="SaveUI/ColorControl" unique_id=1092922196]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="Option1Label" type="Label" parent="SaveUI/ColorControl/Options" unique_id=665926045]
+layout_mode = 0
+offset_left = 170.0
+offset_top = 239.0
+offset_right = 376.0
+offset_bottom = 273.0
+text = "Save"
+label_settings = SubResource("LabelSettings_rea5g")
+
+[node name="Marker2D" type="Marker2D" parent="SaveUI/ColorControl/Options/Option1Label" unique_id=1919449000]
+position = Vector2(-19, 18)
+
+[node name="Option2Label" type="Label" parent="SaveUI/ColorControl/Options" unique_id=1324936258]
+layout_mode = 0
+offset_left = 350.0
+offset_top = 239.0
+offset_right = 556.0
+offset_bottom = 273.0
+text = "Return"
+label_settings = SubResource("LabelSettings_rea5g")
+
+[node name="Marker2D" type="Marker2D" parent="SaveUI/ColorControl/Options/Option2Label" unique_id=1717574630]
+position = Vector2(-19, 18)
+
+[node name="SoulCursor" type="Sprite2D" parent="SaveUI/ColorControl/Options" unique_id=1243908605]
+modulate = Color(1, 0, 0, 1)
+position = Vector2(151, 257)
+scale = Vector2(2, 2)
+texture = ExtResource("2_w2avx")
+
+[node name="SavedTextLabel" type="Label" parent="SaveUI/ColorControl" unique_id=122568183]
+visible = false
+layout_mode = 0
+offset_left = 170.0
+offset_top = 239.0
+offset_right = 376.0
+offset_bottom = 273.0
+text = "File saved."
+label_settings = SubResource("LabelSettings_rea5g")
+
+[connection signal="ui_hided" from="MenuUI/ItemPanel" to="MenuUI" method="_on_item_panel_ui_hided"]
+[connection signal="ui_hided" from="MenuUI/StatPanel" to="MenuUI" method="_on_stat_panel_ui_hided"]
+[connection signal="ui_hided" from="MenuUI/CallPanel" to="MenuUI" method="_on_call_panel_ui_hided"]

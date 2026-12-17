@@ -1,0 +1,61 @@
+[gd_scene format=3 uid="uid://dbygf24da07fg"]
+
+[ext_resource type="Script" uid="uid://bx3yx5sxbendc" path="res://Scenes/Battle/PlayerSoul/battle_player_soul.gd" id="1_dssbi"]
+[ext_resource type="Texture2D" uid="uid://c33j20bx5fx66" path="res://Assets/Sprites/Battle/Soul/spr_soul_battle_0.png" id="1_jyt4g"]
+[ext_resource type="Texture2D" uid="uid://b8lwdgjilwbg4" path="res://Assets/Sprites/Battle/Soul/spr_heartgtfo_0-Sheet.png" id="2_dssbi"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_qit00"]
+atlas = ExtResource("2_dssbi")
+region = Rect2(0, 0, 18, 26)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_wwwur"]
+atlas = ExtResource("2_dssbi")
+region = Rect2(18, 0, 18, 26)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_c3811"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_jyt4g")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_qit00")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_wwwur")
+}],
+"loop": true,
+"name": &"flee",
+"speed": 5.0
+}]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_jyt4g"]
+size = Vector2(6, 6)
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_brjrd"]
+size = Vector2(16, 16)
+
+[node name="BattlePlayerSoul" type="CharacterBody2D" unique_id=1729497658 node_paths=PackedStringArray("soul_sprite", "soul_collision_area", "soul_collision_shape") groups=["BattlePlayerSoul"]]
+script = ExtResource("1_dssbi")
+soul_sprite = NodePath("SoulSprite")
+soul_collision_area = NodePath("SoulDamageArea")
+soul_collision_shape = NodePath("SoulCollisionShape")
+
+[node name="SoulSprite" type="AnimatedSprite2D" parent="." unique_id=1390538205]
+modulate = Color(1, 0, 0, 1)
+sprite_frames = SubResource("SpriteFrames_c3811")
+
+[node name="SoulDamageArea" type="Area2D" parent="." unique_id=619330800]
+collision_layer = 4
+collision_mask = 4
+
+[node name="SoulDamageShape" type="CollisionShape2D" parent="SoulDamageArea" unique_id=6327940]
+shape = SubResource("RectangleShape2D_jyt4g")
+
+[node name="SoulCollisionShape" type="CollisionShape2D" parent="." unique_id=495747530]
+shape = SubResource("RectangleShape2D_brjrd")

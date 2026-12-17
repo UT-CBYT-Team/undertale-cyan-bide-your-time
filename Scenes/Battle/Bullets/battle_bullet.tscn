@@ -1,0 +1,25 @@
+[gd_scene format=3 uid="uid://d2yvhkivvirao"]
+
+[ext_resource type="Script" uid="uid://c3r4ax5sbukum" path="res://Scenes/Battle/Bullets/battle_bullet.gd" id="1_p1blr"]
+[ext_resource type="Texture2D" uid="uid://d1n03oc7nnrlq" path="res://Assets/Sprites/Battle/Bullets/bullet.png" id="2_ii581"]
+[ext_resource type="Script" uid="uid://bs82ac6gjm3w0" path="res://Scenes/Battle/Bullets/hurt_box.gd" id="3_ii581"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_k1dmq"]
+resource_local_to_scene = true
+size = Vector2(16, 16)
+
+[node name="BattleBullet" type="Node2D" unique_id=1529832535 node_paths=PackedStringArray("sprite", "hb")]
+script = ExtResource("1_p1blr")
+sprite = NodePath("Sprite2D")
+hb = NodePath("HurtBox")
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=2085003432]
+texture = ExtResource("2_ii581")
+
+[node name="HurtBox" type="Area2D" parent="." unique_id=224252944]
+collision_layer = 4
+collision_mask = 4
+script = ExtResource("3_ii581")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="HurtBox" unique_id=1374705901]
+shape = SubResource("RectangleShape2D_k1dmq")

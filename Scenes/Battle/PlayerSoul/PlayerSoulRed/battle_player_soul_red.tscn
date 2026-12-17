@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://de2ct1c0cwrn3"]
+
+[ext_resource type="PackedScene" uid="uid://dbygf24da07fg" path="res://Scenes/Battle/PlayerSoul/battle_player_soul.tscn" id="1_fnuw3"]
+[ext_resource type="Script" uid="uid://hbujcxsqpod0" path="res://Scenes/Battle/PlayerSoul/PlayerSoulRed/battle_player_soul_red.gd" id="2_oc12w"]
+
+[node name="BattlePlayerSoulRed" unique_id=1729497658 instance=ExtResource("1_fnuw3")]
+script = ExtResource("2_oc12w")

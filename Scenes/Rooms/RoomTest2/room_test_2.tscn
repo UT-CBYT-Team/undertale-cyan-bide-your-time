@@ -1,0 +1,29 @@
+[gd_scene format=3 uid="uid://qfcdtlifxb8g"]
+
+[ext_resource type="PackedScene" uid="uid://c000w8etvbqjj" path="res://Scenes/Objects/Objects/box.tscn" id="1_8ao2x"]
+[ext_resource type="PackedScene" uid="uid://reituwamy4me" path="res://Scenes/Characters/Frisk/frisk.tscn" id="2_207e8"]
+[ext_resource type="PackedScene" uid="uid://c2c670mau5kxj" path="res://Scenes/Objects/Trigger/NextRoomTrigger/next_room_trigger.tscn" id="3_gmdlx"]
+[ext_resource type="PackedScene" uid="uid://co6mjn6g1g2ce" path="res://Scenes/Objects/SpawnPoint/spawn_point.tscn" id="5_gmdlx"]
+[ext_resource type="PackedScene" uid="uid://cw3rrcq2l6h81" path="res://Scenes/Objects/SavePoint/save_point.tscn" id="5_gpem2"]
+
+[node name="RoomTest2" type="Node2D" unique_id=1211673443]
+y_sort_enabled = true
+
+[node name="Box" parent="." unique_id=1460542269 instance=ExtResource("1_8ao2x")]
+position = Vector2(225, 211)
+
+[node name="Frisk" parent="." unique_id=795731774 instance=ExtResource("2_207e8")]
+position = Vector2(316, 225)
+
+[node name="NextRoomTrigger" parent="." unique_id=514969310 instance=ExtResource("3_gmdlx")]
+position = Vector2(374, 171)
+target_scene_filepath = "uid://ccs1kgu63luyh"
+spawn_id = 1
+
+[node name="SavePoint" parent="." unique_id=338350143 instance=ExtResource("5_gpem2")]
+position = Vector2(395, 288)
+room_name = "房间存档点3"
+
+[node name="SpawnPoint" parent="." unique_id=933273731 instance=ExtResource("5_gmdlx")]
+position = Vector2(168, 119)
+spawn_id = 1

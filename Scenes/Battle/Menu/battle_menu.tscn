@@ -1,0 +1,192 @@
+[gd_scene format=3 uid="uid://wske42bao1oo"]
+
+[ext_resource type="Script" uid="uid://b4nafa8vg5xj2" path="res://Scenes/Battle/Menu/battle_menu_info.gd" id="1_hutqm"]
+[ext_resource type="PackedScene" uid="uid://cesh18gko81j7" path="res://Scenes/TextTyper/text_typer.tscn" id="4_cpjfn"]
+[ext_resource type="Texture2D" uid="uid://dsqq37tdrxlm2" path="res://Assets/Sprites/Battle/UI/Slice/spr_target_0.png" id="4_gtkvt"]
+[ext_resource type="Texture2D" uid="uid://c8bgkl1c8x7y1" path="res://Assets/Sprites/Battle/UI/Slice/spr_targetchoice_0.png" id="5_gds8s"]
+[ext_resource type="Texture2D" uid="uid://d182ucb42mk8s" path="res://Assets/Sprites/Battle/UI/Slice/spr_targetchoice_1.png" id="6_jtjs7"]
+[ext_resource type="FontFile" uid="uid://ciklsallmr5fv" path="res://Assets/Fonts/DTM-Mono.otf" id="7_jtjs7"]
+
+[sub_resource type="CanvasItemMaterial" id="CanvasItemMaterial_gtkvt"]
+light_mode = 2
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_5hfl3"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_gds8s")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_jtjs7")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 10.0
+}]
+
+[sub_resource type="LabelSettings" id="LabelSettings_klcy3"]
+font = ExtResource("7_jtjs7")
+font_size = 27
+
+[sub_resource type="LabelSettings" id="LabelSettings_gtkvt"]
+font = ExtResource("7_jtjs7")
+font_size = 27
+
+[sub_resource type="LabelSettings" id="LabelSettings_gds8s"]
+font = ExtResource("7_jtjs7")
+font_size = 27
+
+[node name="BattleMenu" type="Node2D" unique_id=1559986875 node_paths=PackedStringArray("text_type", "enemy_control", "fight_anim_control", "enemy_action_control", "item_control", "mercy_control", "item_page_label", "item_container_1", "item_container_2", "enemy_container", "enemy_action_container_1", "enemy_action_container_2", "mercy_container", "spare_label", "flee_label", "target_sprite", "target_choice_sprite", "dealing_damage_timer", "after_dealing_damage_timer") groups=["BattleMenu"]]
+script = ExtResource("1_hutqm")
+text_type = NodePath("TextTyper")
+enemy_control = NodePath("EnemyControl")
+fight_anim_control = NodePath("FightAnimControl")
+enemy_action_control = NodePath("EnemyActionControl")
+item_control = NodePath("ItemControl")
+mercy_control = NodePath("MercyControl")
+item_page_label = NodePath("ItemControl/PageLabel")
+item_container_1 = NodePath("ItemControl/VBoxContainer1")
+item_container_2 = NodePath("ItemControl/VBoxContainer2")
+enemy_container = NodePath("EnemyControl/VBoxContainer")
+enemy_action_container_1 = NodePath("EnemyActionControl/VBoxContainer1")
+enemy_action_container_2 = NodePath("EnemyActionControl/VBoxContainer2")
+mercy_container = NodePath("MercyControl/VBoxContainer")
+spare_label = NodePath("MercyControl/VBoxContainer/SpareLabel")
+flee_label = NodePath("MercyControl/VBoxContainer/FleeLabel")
+target_sprite = NodePath("FightAnimControl/TargetSprite")
+target_choice_sprite = NodePath("FightAnimControl/TargetChoiceSprite")
+dealing_damage_timer = NodePath("FightAnimControl/DealingDamageTimer")
+after_dealing_damage_timer = NodePath("FightAnimControl/AfterDealingDamageTimer")
+
+[node name="TextTyper" parent="." unique_id=1882426832 instance=ExtResource("4_cpjfn")]
+z_index = 100
+offset_left = 52.0
+offset_top = 269.0
+offset_right = 589.0
+offset_bottom = 751.0
+
+[node name="EnemyControl" type="Control" parent="." unique_id=623278536]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="EnemyControl" unique_id=220839210]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 269.0
+offset_right = 600.0
+offset_bottom = 3269.0
+theme_override_constants/separation = -2
+
+[node name="FightAnimControl" type="Control" parent="." unique_id=271925332]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+
+[node name="TargetSprite" type="Sprite2D" parent="FightAnimControl" unique_id=1662547182]
+position = Vector2(320, 320)
+texture = ExtResource("4_gtkvt")
+
+[node name="TargetChoiceSprite" type="AnimatedSprite2D" parent="FightAnimControl" unique_id=762341283]
+material = SubResource("CanvasItemMaterial_gtkvt")
+position = Vector2(320, 320)
+sprite_frames = SubResource("SpriteFrames_5hfl3")
+
+[node name="DealingDamageTimer" type="Timer" parent="FightAnimControl" unique_id=681759782]
+wait_time = 0.8
+one_shot = true
+
+[node name="AfterDealingDamageTimer" type="Timer" parent="FightAnimControl" unique_id=560117587]
+wait_time = 1.5
+one_shot = true
+
+[node name="EnemyActionControl" type="Control" parent="." unique_id=1751034344]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="VBoxContainer1" type="VBoxContainer" parent="EnemyActionControl" unique_id=1136972095]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 269.0
+offset_right = 600.0
+offset_bottom = 3269.0
+theme_override_constants/separation = -2
+
+[node name="VBoxContainer2" type="VBoxContainer" parent="EnemyActionControl" unique_id=355243025]
+layout_mode = 0
+offset_left = 354.0
+offset_top = 269.0
+offset_right = 854.0
+offset_bottom = 3269.0
+theme_override_constants/separation = -2
+
+[node name="ItemControl" type="Control" parent="." unique_id=1257100594]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="VBoxContainer1" type="VBoxContainer" parent="ItemControl" unique_id=2040781660]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 269.0
+offset_right = 600.0
+offset_bottom = 3269.0
+theme_override_constants/separation = -2
+
+[node name="VBoxContainer2" type="VBoxContainer" parent="ItemControl" unique_id=1126246819]
+layout_mode = 0
+offset_left = 354.0
+offset_top = 269.0
+offset_right = 854.0
+offset_bottom = 3269.0
+theme_override_constants/separation = -2
+
+[node name="PageLabel" type="Label" parent="ItemControl" unique_id=571119356]
+layout_mode = 0
+offset_left = 401.0
+offset_top = 335.0
+offset_right = 901.0
+offset_bottom = 369.0
+text = "Page 1"
+label_settings = SubResource("LabelSettings_klcy3")
+
+[node name="MercyControl" type="Control" parent="." unique_id=1250108109]
+visible = false
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MercyControl" unique_id=1966380402]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 269.0
+offset_right = 600.0
+offset_bottom = 3269.0
+theme_override_constants/separation = -2
+
+[node name="SpareLabel" type="Label" parent="MercyControl/VBoxContainer" unique_id=186315997]
+layout_mode = 2
+text = "* Spare"
+label_settings = SubResource("LabelSettings_gtkvt")
+
+[node name="Marker2D" type="Marker2D" parent="MercyControl/VBoxContainer/SpareLabel" unique_id=959334792]
+position = Vector2(-28, 17)
+
+[node name="FleeLabel" type="Label" parent="MercyControl/VBoxContainer" unique_id=386605065]
+layout_mode = 2
+text = "* Flee"
+label_settings = SubResource("LabelSettings_gds8s")
+
+[node name="Marker2D" type="Marker2D" parent="MercyControl/VBoxContainer/FleeLabel" unique_id=1938397398]
+position = Vector2(-28, 17)
+
+[connection signal="timeout" from="FightAnimControl/DealingDamageTimer" to="." method="_on_dealing_damage_timer_timeout"]
+[connection signal="timeout" from="FightAnimControl/AfterDealingDamageTimer" to="." method="_on_after_dealing_damage_timer_timeout"]

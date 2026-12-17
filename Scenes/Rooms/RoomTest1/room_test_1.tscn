@@ -1,0 +1,46 @@
+[gd_scene format=3 uid="uid://ccs1kgu63luyh"]
+
+[ext_resource type="PackedScene" uid="uid://reituwamy4me" path="res://Scenes/Characters/Frisk/frisk.tscn" id="1_6anqg"]
+[ext_resource type="PackedScene" uid="uid://0u5xvgbwjqg4" path="res://Scenes/Objects/Objects/sign.tscn" id="2_3k3gs"]
+[ext_resource type="PackedScene" uid="uid://c000w8etvbqjj" path="res://Scenes/Objects/Objects/box.tscn" id="3_47o5c"]
+[ext_resource type="PackedScene" uid="uid://b35vd1y836ort" path="res://Scenes/Objects/Objects/sign_2.tscn" id="3_yaq83"]
+[ext_resource type="PackedScene" uid="uid://cw3rrcq2l6h81" path="res://Scenes/Objects/SavePoint/save_point.tscn" id="4_spv24"]
+[ext_resource type="PackedScene" uid="uid://c2c670mau5kxj" path="res://Scenes/Objects/Trigger/NextRoomTrigger/next_room_trigger.tscn" id="5_y2gnt"]
+[ext_resource type="PackedScene" uid="uid://co6mjn6g1g2ce" path="res://Scenes/Objects/SpawnPoint/spawn_point.tscn" id="6_8tydl"]
+[ext_resource type="PackedScene" uid="uid://d22pviwo8l28n" path="res://Scenes/Objects/Trigger/EncounterTrigger/encounter_trigger.tscn" id="7_4tkxe"]
+
+[node name="RoomTest1" type="Node2D" unique_id=575723320]
+y_sort_enabled = true
+
+[node name="Frisk" parent="." unique_id=795731774 instance=ExtResource("1_6anqg")]
+position = Vector2(323, 285)
+
+[node name="Sign" parent="." unique_id=1460542269 instance=ExtResource("2_3k3gs")]
+position = Vector2(243, 276)
+
+[node name="Box" parent="." unique_id=605562202 instance=ExtResource("3_47o5c")]
+position = Vector2(311, 226)
+
+[node name="SavePoint" parent="." unique_id=1643108821 instance=ExtResource("4_spv24")]
+position = Vector2(374, 341)
+room_name = "房间存档点1"
+
+[node name="SavePoint2" parent="." unique_id=474367314 instance=ExtResource("4_spv24")]
+position = Vector2(181, 187)
+room_name = "房间存档点2"
+
+[node name="NextRoomTrigger" parent="." unique_id=514969310 instance=ExtResource("5_y2gnt")]
+position = Vector2(240, 359)
+target_scene_filepath = "uid://qfcdtlifxb8g"
+spawn_id = 1
+
+[node name="SpawnPoint" parent="." unique_id=933273731 instance=ExtResource("6_8tydl")]
+position = Vector2(427, 212)
+spawn_id = 1
+
+[node name="EncounterTrigger" parent="." unique_id=62221609 instance=ExtResource("7_4tkxe")]
+position = Vector2(405, 265)
+encounter_scene = "res://Scenes/Battle/Battles/EncounterLumi/encounter_lumi.tscn"
+
+[node name="Sign2" parent="." unique_id=1327192792 instance=ExtResource("3_yaq83")]
+position = Vector2(311, 347)

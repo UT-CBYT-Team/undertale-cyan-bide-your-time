@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://cesh18gko81j7"]
+
+[ext_resource type="FontFile" uid="uid://ciklsallmr5fv" path="res://Assets/Fonts/DTM-Mono.otf" id="1_thdc7"]
+[ext_resource type="Script" uid="uid://b3s4egt6rfsry" path="res://Scenes/TextTyper/text_typer.gd" id="1_u3w4a"]
+
+[node name="TextTyper" type="RichTextLabel" unique_id=1882426832]
+clip_contents = false
+offset_right = 642.0
+offset_bottom = 482.0
+theme_override_fonts/normal_font = ExtResource("1_thdc7")
+theme_override_font_sizes/normal_font_size = 27
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+script = ExtResource("1_u3w4a")

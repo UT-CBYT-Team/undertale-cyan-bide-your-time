@@ -1,0 +1,15 @@
+[gd_scene format=3 uid="uid://c2c670mau5kxj"]
+
+[ext_resource type="PackedScene" uid="uid://df3spaepj6csl" path="res://Scenes/Objects/Trigger/trigger.tscn" id="1_fgu3l"]
+[ext_resource type="Script" uid="uid://cv5gfufadbwi1" path="res://Scenes/Objects/Trigger/NextRoomTrigger/next_room_trigger.gd" id="2_lt2fc"]
+[ext_resource type="Texture2D" uid="uid://t1lh7igbsp0u" path="res://icon.svg" id="3_nkxss"]
+
+[node name="NextRoomTrigger" unique_id=514969310 instance=ExtResource("1_fgu3l")]
+script = ExtResource("2_lt2fc")
+target_scene_filepath = ""
+spawn_id = -1
+
+[node name="Icon" type="Sprite2D" parent="." index="1" unique_id=2029562611]
+position = Vector2(-4.4703484e-07, -4.4703484e-07)
+scale = Vector2(0.140625, 0.140625)
+texture = ExtResource("3_nkxss")

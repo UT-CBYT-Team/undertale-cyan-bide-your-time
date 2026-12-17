@@ -1,0 +1,39 @@
+[gd_scene format=3 uid="uid://cnb1cgqampl35"]
+
+[ext_resource type="Texture2D" uid="uid://dlehex5g708ii" path="res://Assets/Sprites/Battle/UI/Slice/spr_slice_o_0.png" id="1_g7aq8"]
+[ext_resource type="Texture2D" uid="uid://bv4rcej8sa2vj" path="res://Assets/Sprites/Battle/UI/Slice/spr_slice_o_1.png" id="2_hjgce"]
+[ext_resource type="Texture2D" uid="uid://damttwsomr643" path="res://Assets/Sprites/Battle/UI/Slice/spr_slice_o_2.png" id="3_8cr1y"]
+[ext_resource type="Texture2D" uid="uid://dtborw4id4xn6" path="res://Assets/Sprites/Battle/UI/Slice/spr_slice_o_3.png" id="4_qcvgq"]
+[ext_resource type="Texture2D" uid="uid://b2j0bsa7xriwq" path="res://Assets/Sprites/Battle/UI/Slice/spr_slice_o_4.png" id="5_o1i6b"]
+[ext_resource type="Texture2D" uid="uid://duu1ng2ypei88" path="res://Assets/Sprites/Battle/UI/Slice/spr_slice_o_5.png" id="6_mxoeo"]
+[ext_resource type="Script" uid="uid://02kdvr7aedga" path="res://Scenes/Battle/Slice/battle_slice_sprite.gd" id="7_jsufn"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_lkf8p"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_g7aq8")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_hjgce")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_8cr1y")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_qcvgq")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_o1i6b")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_mxoeo")
+}],
+"loop": false,
+"name": &"default",
+"speed": 15.0
+}]
+
+[node name="BattleSliceSprite" type="AnimatedSprite2D" unique_id=262588469]
+sprite_frames = SubResource("SpriteFrames_lkf8p")
+script = ExtResource("7_jsufn")

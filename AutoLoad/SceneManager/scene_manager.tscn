@@ -1,0 +1,151 @@
+[gd_scene format=3 uid="uid://b4edw4klqjyor"]
+
+[ext_resource type="Script" uid="uid://ifv3uw3q6hbf" path="res://AutoLoad/SceneManager/scene_manager.gd" id="1_6ns41"]
+[ext_resource type="Texture2D" uid="uid://ddndtfdqkfx5w" path="res://Assets/Sprites/Characters/Frisk/1.png" id="2_v8qhs"]
+[ext_resource type="Script" uid="uid://c4mmd4babjql2" path="res://AutoLoad/SceneManager/encounter_canvas_layer.gd" id="2_vq6on"]
+[ext_resource type="Texture2D" uid="uid://dfttmulvkg38t" path="res://Assets/Sprites/Characters/Frisk/5.png" id="3_32pt8"]
+[ext_resource type="Texture2D" uid="uid://bd2ifq7buqlxb" path="res://Assets/Sprites/Characters/Frisk/9.png" id="4_ao32c"]
+[ext_resource type="Texture2D" uid="uid://dqcp6o73rx5pl" path="res://Assets/Sprites/Characters/Frisk/13.png" id="5_vq6on"]
+[ext_resource type="Texture2D" uid="uid://c33j20bx5fx66" path="res://Assets/Sprites/Battle/Soul/spr_soul_battle_0.png" id="7_mbmen"]
+[ext_resource type="Texture2D" uid="uid://b5nnfe4imo756" path="res://Assets/Sprites/Exclamation/spr_exc_0.png" id="8_ehh16"]
+
+[sub_resource type="Animation" id="Animation_6ns41"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("FaderColorRect:color:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 1,
+"values": [0.0]
+}
+
+[sub_resource type="Animation" id="Animation_jdxp4"]
+resource_name = "change_scene_in"
+length = 0.3
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("FaderColorRect:color:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [0.0, 1.0]
+}
+
+[sub_resource type="Animation" id="Animation_eocs4"]
+resource_name = "change_scene_out"
+length = 0.3
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("FaderColorRect:color:a")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0, 0.3),
+"transitions": PackedFloat32Array(1, 1),
+"update": 0,
+"values": [1.0, 0.0]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_errv3"]
+_data = {
+&"RESET": SubResource("Animation_6ns41"),
+&"change_scene_in": SubResource("Animation_jdxp4"),
+&"change_scene_out": SubResource("Animation_eocs4")
+}
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_mbmen"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_v8qhs")
+}],
+"loop": true,
+"name": &"down",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_32pt8")
+}],
+"loop": true,
+"name": &"left",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("4_ao32c")
+}],
+"loop": true,
+"name": &"right",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_vq6on")
+}],
+"loop": true,
+"name": &"up",
+"speed": 5.0
+}]
+
+[node name="SceneManager" type="CanvasLayer" unique_id=612376193 node_paths=PackedStringArray("animation_player", "fader", "encounter_canvas_layer")]
+script = ExtResource("1_6ns41")
+animation_player = NodePath("AnimationPlayer")
+fader = NodePath("FaderColorRect")
+encounter_canvas_layer = NodePath("EncounterCanvasLayer")
+
+[node name="FaderColorRect" type="ColorRect" parent="." unique_id=1789579899]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0)
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=1716554803]
+libraries/ = SubResource("AnimationLibrary_errv3")
+
+[node name="EncounterCanvasLayer" type="CanvasLayer" parent="." unique_id=2135697840 node_paths=PackedStringArray("background_rect", "player_position_marker2d", "player_sprite2d", "soul_sprite2d", "exclamation_sprite2d")]
+script = ExtResource("2_vq6on")
+background_rect = NodePath("BackgroundRect")
+player_position_marker2d = NodePath("PlayerPosition")
+player_sprite2d = NodePath("PlayerPosition/PlayerSprite2D")
+soul_sprite2d = NodePath("PlayerPosition/SoulSprite2D")
+exclamation_sprite2d = NodePath("PlayerPosition/ExclamationSprite2D")
+
+[node name="BackgroundRect" type="ColorRect" parent="EncounterCanvasLayer" unique_id=1306374418]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="PlayerPosition" type="Marker2D" parent="EncounterCanvasLayer" unique_id=1900506634]
+
+[node name="PlayerSprite2D" type="AnimatedSprite2D" parent="EncounterCanvasLayer/PlayerPosition" unique_id=1450797418]
+sprite_frames = SubResource("SpriteFrames_mbmen")
+animation = &"down"
+offset = Vector2(0, -29)
+
+[node name="SoulSprite2D" type="Sprite2D" parent="EncounterCanvasLayer/PlayerPosition" unique_id=1365867880]
+modulate = Color(1, 0, 0, 1)
+texture = ExtResource("7_mbmen")
+offset = Vector2(0, -8)
+
+[node name="ExclamationSprite2D" type="Sprite2D" parent="EncounterCanvasLayer/PlayerPosition" unique_id=42342608]
+visible = false
+position = Vector2(0, -70)
+scale = Vector2(2, 2)
+texture = ExtResource("8_ehh16")

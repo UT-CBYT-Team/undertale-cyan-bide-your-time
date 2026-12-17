@@ -1,0 +1,50 @@
+[gd_scene format=3 uid="uid://b5y1tq7tiehvx"]
+
+[ext_resource type="Script" uid="uid://cwph3gc5fpgty" path="res://AutoLoad/OverworldUIManager/BoxItem/box_item.gd" id="1_cnstq"]
+[ext_resource type="FontFile" uid="uid://dikrc3m71s6gk" path="res://Assets/Fonts/DTM-Sans.otf" id="1_dv7fs"]
+
+[sub_resource type="LabelSettings" id="LabelSettings_cnstq"]
+font = ExtResource("1_dv7fs")
+font_size = 27
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_gr7el"]
+bg_color = Color(0.5568628, 0.1882353, 0.1882353, 1)
+
+[node name="BoxItem" type="Control" unique_id=589744120]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_cnstq")
+
+[node name="Label" type="Label" parent="." unique_id=1224435846]
+layout_mode = 1
+anchors_preset = 14
+anchor_top = 0.5
+anchor_right = 1.0
+anchor_bottom = 0.5
+offset_top = -11.5
+offset_bottom = 11.5
+grow_horizontal = 2
+grow_vertical = 2
+label_settings = SubResource("LabelSettings_cnstq")
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Panel" type="Panel" parent="." unique_id=965610460]
+custom_minimum_size = Vector2(180, 2)
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -90.0
+offset_top = 4.0
+offset_right = 90.0
+offset_bottom = 6.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_gr7el")

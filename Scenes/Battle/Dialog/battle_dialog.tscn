@@ -1,0 +1,14 @@
+[gd_scene format=3 uid="uid://b3hdtxqrrbnl0"]
+
+[ext_resource type="Script" uid="uid://bwgobpvn6tsjh" path="res://Scenes/Battle/Dialog/battle_dialog.gd" id="1_m7he5"]
+[ext_resource type="PackedScene" uid="uid://cesh18gko81j7" path="res://Scenes/TextTyper/text_typer.tscn" id="2_hrnce"]
+
+[node name="BattleDialog" type="Node2D" unique_id=1223179016 node_paths=PackedStringArray("typer")]
+script = ExtResource("1_m7he5")
+typer = NodePath("TextTyper")
+
+[node name="TextTyper" parent="." unique_id=1882426832 instance=ExtResource("2_hrnce")]
+offset_left = 52.0
+offset_top = 269.0
+offset_right = 589.0
+offset_bottom = 751.0

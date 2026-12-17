@@ -1,0 +1,58 @@
+# ============================================================================
+# 文件：Scripts/Items/ItemBase.gd
+# 作用：物品基类（class_name：BaseItem，@abstract，RefCounted）。
+# 读码提示：子类实现显示名和 ID，并按需重写 _get_type / _get_value 以及 _used / _info / _drop 来填充对应文本。
+# 读码提示：物品是 RefCounted 对象，不保存在节点树中。
+# ============================================================================
+#
+@abstract
+class_name BaseItem extends RefCounted
+
+
+# 物品类型：NORMAL 普通物品，ARMOR 防具，WEAPON 武器。
+enum ITEMTYPE {
+	NORMAL,
+	ARMOR,
+	WEAPON,
+}
+
+
+# 三类操作产生的对话文本：使用、查看、丢弃；由 UI 面板在调用对应方法后读取。
+var used_text : Array[String] = []
+var info_text : Array[String] = []
+var drop_text : Array[String] = []
+
+
+# 抽象方法：返回物品显示名（StringName）。
+@abstract
+func _get_display_name() -> StringName
+
+
+# 抽象方法：返回物品在数据库中的唯一 ID（如 item:pie）。
+@abstract
+func _get_id() -> StringName
+
+
+# 使用物品的默认实现：空操作；子类可记录 used_text 并修改物品栏。
+func _used(_slot : int) -> void:
+	pass
+
+
+# 查看物品的默认实现：空操作；子类可填充 info_text。
+func _info(_slot : int) -> void:
+	pass
+
+
+# 丢弃物品的默认实现：空操作；子类可填充 drop_text 并移除物品。
+func _drop(_slot : int) -> void:
+	pass
+
+
+# 返回物品类型，默认 NORMAL；武器/防具子类重写为 WEAPON/ARMOR。
+func _get_type() -> ITEMTYPE:
+	return ITEMTYPE.NORMAL
+
+
+# 返回装备数值，默认 0.0；供武器/防具加成使用。
+func _get_value() -> float:
+	return 0.0

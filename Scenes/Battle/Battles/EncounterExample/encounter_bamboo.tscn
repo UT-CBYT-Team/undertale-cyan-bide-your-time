@@ -1,0 +1,61 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://c8vsi6j8jdsse" path="res://Scenes/Battle/Battles/EncounterExample/encounter_bamboo.gd" id="1_encounter"]
+[ext_resource type="PackedScene" uid="uid://smy5w7pyk8ch" path="res://Scenes/Battle/Enemy/battle_enemy.tscn" id="2_enemy"]
+[ext_resource type="PackedScene" uid="uid://tvhhad73mxnr" path="res://Scenes/Battle/Button/battle_button.tscn" id="3_button"]
+[ext_resource type="PackedScene" uid="uid://jspxs824deg3" path="res://Scenes/Battle/UI/battle_ui.tscn" id="4_ui"]
+[ext_resource type="PackedScene" uid="uid://ck6moe5vaic1y" path="res://Scenes/Battle/Arena/battle_arena.tscn" id="5_arena"]
+[ext_resource type="PackedScene" uid="uid://de2ct1c0cwrn3" path="res://Scenes/Battle/PlayerSoul/PlayerSoulRed/battle_player_soul_red.tscn" id="6_soul"]
+[ext_resource type="PackedScene" uid="uid://c5amtx2bvodeb" path="res://Scenes/Battle/Turns/battle_turn.tscn" id="7_turn"]
+[ext_resource type="PackedScene" uid="uid://wske42bao1oo" path="res://Scenes/Battle/Menu/battle_menu.tscn" id="8_menu"]
+[ext_resource type="PackedScene" uid="uid://j2pf0c5uiiy5" path="res://Scenes/Battle/Camera/battle_camera.tscn" id="9_camera"]
+[ext_resource type="PackedScene" uid="uid://b3hdtxqrrbnl0" path="res://Scenes/Battle/Dialog/battle_dialog.tscn" id="10_dialog"]
+[ext_resource type="PackedScene" uid="uid://b6hvftesfmju1" path="res://Scenes/Battle/EnemyDialog/battle_enemy_dialog.tscn" id="11_enemy_dialog"]
+[ext_resource type="PackedScene" uid="uid://cfuldlohyjp4d" path="res://Scenes/Battle/Damage/battle_damage.tscn" id="12_damage"]
+
+[node name="EncounterBamboo" type="Node2D" node_paths=PackedStringArray("button", "player", "ui", "arena", "menu", "dialog", "enemy_dialog") groups=["Battle"]]
+script = ExtResource("1_encounter")
+button = NodePath("BattleButton")
+player = NodePath("BattlePlayerSoulRed")
+ui = NodePath("BattleUI")
+arena = NodePath("BattleArena")
+menu = NodePath("BattleMenu")
+dialog = NodePath("BattleDialog")
+enemy_dialog = NodePath("BattleEnemyDialog")
+
+[node name="Backdrop" type="Sprite2D" parent="."]
+position = Vector2(320, 240)
+
+[node name="Bamboo" parent="." instance=ExtResource("2_enemy")]
+position = Vector2(320, 150)
+
+[node name="Sprite2D" type="Sprite2D" parent="Bamboo"]
+
+[node name="BattleButton" parent="." instance=ExtResource("3_button")]
+
+[node name="BattleUI" parent="." instance=ExtResource("4_ui")]
+
+[node name="BattleArena" parent="." instance=ExtResource("5_arena")]
+position = Vector2(320, 320)
+
+[node name="BattlePlayerSoulRed" parent="." instance=ExtResource("6_soul")]
+position = Vector2(48, 454)
+can_move = false
+
+[node name="BambooTurn" parent="." instance=ExtResource("7_turn")]
+
+[node name="BattleMenu" parent="." instance=ExtResource("8_menu")]
+
+[node name="BattleCamera" parent="." instance=ExtResource("9_camera")]
+
+[node name="BattleDialog" parent="." instance=ExtResource("10_dialog")]
+visible = false
+
+[node name="BattleEnemyDialog" parent="." instance=ExtResource("11_enemy_dialog")]
+visible = false
+position = Vector2(369, 101)
+
+[node name="BattleDamage" parent="." instance=ExtResource("12_damage")]
+
+[connection signal="dialog_finished" from="BattleDialog" to="." method="_on_battle_dialog_dialog_finished"]
+[connection signal="dialog_finished" from="BattleEnemyDialog" to="." method="_on_battle_enemy_dialog_dialog_finished"]

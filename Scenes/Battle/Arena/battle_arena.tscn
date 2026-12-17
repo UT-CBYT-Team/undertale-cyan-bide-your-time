@@ -1,0 +1,41 @@
+[gd_scene format=3 uid="uid://ck6moe5vaic1y"]
+
+[ext_resource type="Script" uid="uid://d3lkao0062tf7" path="res://Scenes/Battle/Arena/battle_arena.gd" id="1_whigy"]
+[ext_resource type="Texture2D" uid="uid://scvgpsomk171" path="res://Assets/Sprites/pixel.png" id="2_nsfkc"]
+[ext_resource type="Texture2D" uid="uid://bg5vhhy1xwily" path="res://Assets/Sprites/mask.png" id="3_nsfkc"]
+[ext_resource type="Shape2D" uid="uid://08wvrqiyoyns" path="res://Resources/pixel.tres" id="4_rfyxf"]
+
+[node name="BattleArena" type="Node2D" unique_id=562308681 node_paths=PackedStringArray("outer", "inner", "mask_pointlight", "static_body") groups=["BattleArena"]]
+script = ExtResource("1_whigy")
+outer = NodePath("Outer")
+inner = NodePath("Inner")
+mask_pointlight = NodePath("MaskPointLight")
+static_body = NodePath("StaticBody2D")
+
+[node name="Outer" type="Polygon2D" parent="." unique_id=2076798919]
+texture = ExtResource("2_nsfkc")
+polygon = PackedVector2Array(-288, -70, 288, -70, 288, 70, -288, 70)
+
+[node name="Inner" type="Polygon2D" parent="." unique_id=1894218131]
+modulate = Color(0, 0, 0, 1)
+color = Color(0, 0, 0, 1)
+texture = ExtResource("2_nsfkc")
+polygon = PackedVector2Array(-283, -65, 283, -65, 283, 65, -283, 65)
+
+[node name="MaskPointLight" type="PointLight2D" parent="." unique_id=1179840064]
+blend_mode = 2
+texture = ExtResource("3_nsfkc")
+
+[node name="StaticBody2D" type="StaticBody2D" parent="." unique_id=707954644]
+
+[node name="ShapeUp" type="CollisionShape2D" parent="StaticBody2D" unique_id=1849698176]
+shape = ExtResource("4_rfyxf")
+
+[node name="ShapeDown" type="CollisionShape2D" parent="StaticBody2D" unique_id=1225115627]
+shape = ExtResource("4_rfyxf")
+
+[node name="ShapeLeft" type="CollisionShape2D" parent="StaticBody2D" unique_id=164726910]
+shape = ExtResource("4_rfyxf")
+
+[node name="ShapeRight" type="CollisionShape2D" parent="StaticBody2D" unique_id=255571239]
+shape = ExtResource("4_rfyxf")

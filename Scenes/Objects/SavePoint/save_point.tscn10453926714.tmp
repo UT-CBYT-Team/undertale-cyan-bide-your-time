@@ -1,0 +1,43 @@
+[gd_scene format=3 uid="uid://cw3rrcq2l6h81"]
+
+[ext_resource type="PackedScene" uid="uid://esum8q7l0wcp" path="res://Scenes/Objects/overworld_object.tscn" id="1_pmnux"]
+[ext_resource type="Script" uid="uid://bo7niw33ngoy2" path="res://Scenes/Objects/SavePoint/save_point.gd" id="2_wk6g7"]
+[ext_resource type="Texture2D" uid="uid://dc0ugv6bpnva" path="res://Assets/Sprites/Objects/SavePoint/spr_savepoint_0-Sheet.png" id="3_wphwm"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_4c45k"]
+atlas = ExtResource("3_wphwm")
+region = Rect2(0, 0, 20, 19)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_5867b"]
+atlas = ExtResource("3_wphwm")
+region = Rect2(21, 0, 20, 19)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_qk2ms"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_4c45k")
+}, {
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_5867b")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="SavePoint" unique_id=1460542269 instance=ExtResource("1_pmnux")]
+script = ExtResource("2_wk6g7")
+
+[node name="Sprite2D" parent="." index="0" unique_id=401533498]
+visible = false
+
+[node name="CollisionShape2D" parent="." index="1" unique_id=2039670909]
+position = Vector2(0, -4.5)
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." index="2" unique_id=1696732705]
+y_sort_enabled = true
+sprite_frames = SubResource("SpriteFrames_qk2ms")
+autoplay = "default"
+frame_progress = 0.101907
+offset = Vector2(0, -9)

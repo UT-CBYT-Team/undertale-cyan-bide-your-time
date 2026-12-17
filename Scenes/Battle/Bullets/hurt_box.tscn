@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://dvvj35xkkpkev"]
+
+[ext_resource type="Script" uid="uid://bs82ac6gjm3w0" path="res://Scenes/Battle/Bullets/hurt_box.gd" id="1_2aqis"]
+[ext_resource type="Shape2D" uid="uid://08wvrqiyoyns" path="res://Resources/pixel.tres" id="2_f6t71"]
+
+[node name="HurtBox" type="Area2D" unique_id=224252944]
+collision_layer = 4
+collision_mask = 4
+script = ExtResource("1_2aqis")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1374705901]
+shape = ExtResource("2_f6t71")

@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://d22pviwo8l28n"]
+
+[ext_resource type="PackedScene" uid="uid://df3spaepj6csl" path="res://Scenes/Objects/Trigger/trigger.tscn" id="1_u2mfk"]
+[ext_resource type="Script" uid="uid://uyyb2u6fykw1" path="res://Scenes/Objects/Trigger/EncounterTrigger/encounter_trigger.gd" id="2_nfslp"]
+
+[node name="EncounterTrigger" unique_id=514969310 instance=ExtResource("1_u2mfk")]
+script = ExtResource("2_nfslp")

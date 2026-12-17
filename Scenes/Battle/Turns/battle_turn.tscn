@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://c5amtx2bvodeb"]
+
+[ext_resource type="Script" uid="uid://dn7i4pxx7eqeb" path="res://Scenes/Battle/Turns/battle_turn.gd" id="1_tuaa4"]
+
+[node name="BattleTurn" type="Node2D" unique_id=403557513]
+script = ExtResource("1_tuaa4")

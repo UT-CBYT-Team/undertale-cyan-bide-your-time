@@ -1,0 +1,47 @@
+[gd_scene format=3 uid="uid://phk6xnq8tua0"]
+
+[ext_resource type="Script" uid="uid://cb3twf8lld58n" path="res://Scenes/Battle/Battles/EncounterTest/encounter_test.gd" id="1_a70qf"]
+[ext_resource type="PackedScene" uid="uid://tvhhad73mxnr" path="res://Scenes/Battle/Button/battle_button.tscn" id="2_14nn0"]
+[ext_resource type="PackedScene" uid="uid://jspxs824deg3" path="res://Scenes/Battle/UI/battle_ui.tscn" id="3_vntka"]
+[ext_resource type="PackedScene" uid="uid://ck6moe5vaic1y" path="res://Scenes/Battle/Arena/battle_arena.tscn" id="4_583p1"]
+[ext_resource type="PackedScene" uid="uid://de2ct1c0cwrn3" path="res://Scenes/Battle/PlayerSoul/PlayerSoulRed/battle_player_soul_red.tscn" id="5_p4hqj"]
+[ext_resource type="PackedScene" uid="uid://wske42bao1oo" path="res://Scenes/Battle/Menu/battle_menu.tscn" id="6_nujfd"]
+[ext_resource type="PackedScene" uid="uid://j2pf0c5uiiy5" path="res://Scenes/Battle/Camera/battle_camera.tscn" id="7_p4hqj"]
+[ext_resource type="PackedScene" uid="uid://b3hdtxqrrbnl0" path="res://Scenes/Battle/Dialog/battle_dialog.tscn" id="10_a6oth"]
+[ext_resource type="PackedScene" uid="uid://b6hvftesfmju1" path="res://Scenes/Battle/EnemyDialog/battle_enemy_dialog.tscn" id="11_8331o"]
+
+[node name="EncounterTest" type="Node2D" unique_id=855832150 node_paths=PackedStringArray("button", "player", "ui", "arena", "menu", "dialog", "enemy_dialog") groups=["Battle"]]
+script = ExtResource("1_a70qf")
+display_name = "[*][speed=0.01]You[@]encountered[@]the[@]nothing![speed=0.02]"
+can_flee = true
+button = NodePath("BattleButton")
+player = NodePath("BattlePlayerSoulRed")
+ui = NodePath("BattleUI")
+arena = NodePath("BattleArena")
+menu = NodePath("BattleMenu")
+dialog = NodePath("BattleDialog")
+enemy_dialog = NodePath("BattleEnemyDialog")
+
+[node name="BattleButton" parent="." unique_id=589663395 instance=ExtResource("2_14nn0")]
+
+[node name="BattleUI" parent="." unique_id=1101151288 instance=ExtResource("3_vntka")]
+
+[node name="BattleArena" parent="." unique_id=562308681 instance=ExtResource("4_583p1")]
+position = Vector2(320, 320)
+
+[node name="BattlePlayerSoulRed" parent="." unique_id=1729497658 instance=ExtResource("5_p4hqj")]
+position = Vector2(48, 454)
+can_move = null
+
+[node name="BattleMenu" parent="." unique_id=1559986875 instance=ExtResource("6_nujfd")]
+
+[node name="BattleCamera" parent="." unique_id=1585173496 instance=ExtResource("7_p4hqj")]
+
+[node name="BattleDialog" parent="." unique_id=1223179016 instance=ExtResource("10_a6oth")]
+visible = false
+
+[node name="BattleEnemyDialog" parent="." unique_id=665844866 instance=ExtResource("11_8331o")]
+visible = false
+
+[connection signal="dialog_finished" from="BattleDialog" to="." method="_on_battle_dialog_dialog_finished"]
+[connection signal="dialog_finished" from="BattleEnemyDialog" to="." method="_on_battle_enemy_dialog_dialog_finished"]

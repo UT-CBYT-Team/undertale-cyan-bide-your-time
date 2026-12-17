@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://0u5xvgbwjqg4"]
+
+[ext_resource type="PackedScene" uid="uid://esum8q7l0wcp" path="res://Scenes/Objects/overworld_object.tscn" id="1_c23wn"]
+[ext_resource type="Script" uid="uid://47ep65mi827x" path="res://Scenes/Objects/Objects/sign.gd" id="2_ci6pe"]
+
+[node name="Sign" unique_id=1460542269 instance=ExtResource("1_c23wn")]
+script = ExtResource("2_ci6pe")

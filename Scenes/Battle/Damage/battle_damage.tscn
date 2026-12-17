@@ -1,0 +1,43 @@
+[gd_scene format=3 uid="uid://cfuldlohyjp4d"]
+
+[ext_resource type="Texture2D" uid="uid://dwkautp3e3fay" path="res://Assets/Sprites/Battle/UI/miss.png" id="1_k4dsy"]
+[ext_resource type="Script" uid="uid://bx8h8717tsjt2" path="res://Scenes/Battle/Damage/battle_damage.gd" id="1_r3pml"]
+[ext_resource type="Texture2D" uid="uid://bjhl4d8cqorty" path="res://Assets/Sprites/Battle/UI/blocked.png" id="2_r3pml"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_k61k5"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_k4dsy")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_r3pml")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="BattleDamage" type="Control" unique_id=1082437384 node_paths=PackedStringArray("damage_sprite", "damage_number_control")]
+visible = false
+z_index = 90
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_r3pml")
+damage_sprite = NodePath("DamageSprite")
+damage_number_control = NodePath("DamageNumberControl")
+
+[node name="DamageSprite" type="AnimatedSprite2D" parent="." unique_id=464788582]
+visible = false
+sprite_frames = SubResource("SpriteFrames_k61k5")
+
+[node name="DamageNumberControl" type="Control" parent="." unique_id=778987134]
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+mouse_filter = 2

@@ -1,0 +1,83 @@
+[gd_scene format=3 uid="uid://6he3j1jucbr0"]
+
+[ext_resource type="Script" uid="uid://bs7m1401ymq6o" path="res://AutoLoad/OverworldDialogManager/overworld_dialog_manager.gd" id="1_mvhag"]
+[ext_resource type="PackedScene" uid="uid://cesh18gko81j7" path="res://Scenes/TextTyper/text_typer.tscn" id="1_rjl2y"]
+[ext_resource type="Texture2D" uid="uid://dsvcidgd41xhe" path="res://Assets/Sprites/Soul/spr_heartsmall_0.png" id="3_d5pll"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_mvhag"]
+bg_color = Color(0, 0, 0, 1)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 5
+border_color = Color(1, 1, 1, 1)
+
+[node name="OverworldDialogManager" type="CanvasLayer" unique_id=1124573541 node_paths=PackedStringArray("panel", "typer", "option_typer_1", "option_typer_2", "option_typer_marker_1", "option_typer_marker_2", "soul_cursor", "select_ui_node")]
+visible = false
+script = ExtResource("1_mvhag")
+panel = NodePath("Panel")
+typer = NodePath("Panel/TextTyper")
+option_typer_1 = NodePath("Panel/SelectUI/TextTyperOption1")
+option_typer_2 = NodePath("Panel/SelectUI/TextTyperOption2")
+option_typer_marker_1 = NodePath("Panel/SelectUI/TextTyperOption1/Marker2D")
+option_typer_marker_2 = NodePath("Panel/SelectUI/TextTyperOption2/Marker2D")
+soul_cursor = NodePath("Panel/SelectUI/SoulCursor")
+select_ui_node = NodePath("Panel/SelectUI")
+
+[node name="Panel" type="Panel" parent="." unique_id=1523916242]
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -288.0
+offset_top = -160.0
+offset_right = 290.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_mvhag")
+
+[node name="TextTyper" parent="Panel" unique_id=1882426832 instance=ExtResource("1_rjl2y")]
+layout_mode = 0
+offset_left = 28.0
+offset_top = 25.0
+offset_right = 551.0
+offset_bottom = 140.0
+
+[node name="SelectUI" type="Control" parent="Panel" unique_id=1247247209]
+anchors_preset = 0
+offset_left = -32.0
+offset_top = -320.0
+offset_right = 8.0
+offset_bottom = -280.0
+
+[node name="TextTyperOption1" parent="Panel/SelectUI" unique_id=540037651 instance=ExtResource("1_rjl2y")]
+layout_mode = 0
+offset_left = 204.0
+offset_top = 411.0
+offset_right = 846.0
+offset_bottom = 893.0
+
+[node name="Marker2D" type="Marker2D" parent="Panel/SelectUI/TextTyperOption1" unique_id=5551432]
+position = Vector2(-17, 18)
+
+[node name="TextTyperOption2" parent="Panel/SelectUI" unique_id=227038490 instance=ExtResource("1_rjl2y")]
+layout_mode = 0
+offset_left = 396.0
+offset_top = 411.0
+offset_right = 1038.0
+offset_bottom = 893.0
+
+[node name="Marker2D" type="Marker2D" parent="Panel/SelectUI/TextTyperOption2" unique_id=437913188]
+position = Vector2(-17, 18)
+
+[node name="SoulCursor" type="Sprite2D" parent="Panel/SelectUI" unique_id=388702229]
+modulate = Color(1, 0, 0, 1)
+position = Vector2(187, 429)
+scale = Vector2(2, 2)
+texture = ExtResource("3_d5pll")
+
+[connection signal="typer_finished" from="Panel/TextTyper" to="." method="_on_text_typer_typer_finished"]
+[connection signal="typer_finished" from="Panel/SelectUI/TextTyperOption1" to="." method="_on_text_typer_option_1_typer_finished"]
+[connection signal="typer_finished" from="Panel/SelectUI/TextTyperOption2" to="." method="_on_text_typer_option_2_typer_finished"]

@@ -1,0 +1,148 @@
+[gd_scene format=3 uid="uid://reituwamy4me"]
+
+[ext_resource type="Script" uid="uid://dkmgyv5jvk5wx" path="res://Scenes/Characters/Frisk/frisk.gd" id="1_y0jvg"]
+[ext_resource type="Texture2D" uid="uid://dr0bkav0s5p4r" path="res://Assets/Sprites/Characters/Frisk/0.png" id="2_e3exe"]
+[ext_resource type="Texture2D" uid="uid://ddndtfdqkfx5w" path="res://Assets/Sprites/Characters/Frisk/1.png" id="3_0c3dt"]
+[ext_resource type="Texture2D" uid="uid://crhh6rsivvc0y" path="res://Assets/Sprites/Characters/Frisk/2.png" id="4_bqijg"]
+[ext_resource type="Texture2D" uid="uid://ccfsc21dpghfk" path="res://Assets/Sprites/Characters/Frisk/3.png" id="5_pdypf"]
+[ext_resource type="Texture2D" uid="uid://bjmae1ly1nank" path="res://Assets/Sprites/Characters/Frisk/4.png" id="6_6xhxs"]
+[ext_resource type="Texture2D" uid="uid://dfttmulvkg38t" path="res://Assets/Sprites/Characters/Frisk/5.png" id="7_akdbi"]
+[ext_resource type="Texture2D" uid="uid://dgde521dfo08p" path="res://Assets/Sprites/Characters/Frisk/6.png" id="8_tlk71"]
+[ext_resource type="Texture2D" uid="uid://dvc1yiqfrp5yt" path="res://Assets/Sprites/Characters/Frisk/7.png" id="9_ivpqf"]
+[ext_resource type="Texture2D" uid="uid://dyi075skytcfe" path="res://Assets/Sprites/Characters/Frisk/8.png" id="10_t2irm"]
+[ext_resource type="Texture2D" uid="uid://bd2ifq7buqlxb" path="res://Assets/Sprites/Characters/Frisk/9.png" id="11_7amgy"]
+[ext_resource type="Texture2D" uid="uid://bbjj88fvbeg7" path="res://Assets/Sprites/Characters/Frisk/10.png" id="12_w1fbm"]
+[ext_resource type="Texture2D" uid="uid://bdp4s2gxofsqd" path="res://Assets/Sprites/Characters/Frisk/11.png" id="13_mbo1r"]
+[ext_resource type="Texture2D" uid="uid://dqtqjddkq3kjw" path="res://Assets/Sprites/Characters/Frisk/12.png" id="14_rp2ob"]
+[ext_resource type="Texture2D" uid="uid://dqcp6o73rx5pl" path="res://Assets/Sprites/Characters/Frisk/13.png" id="15_1b18j"]
+[ext_resource type="Texture2D" uid="uid://d1fm246kcts6p" path="res://Assets/Sprites/Characters/Frisk/14.png" id="16_y1r60"]
+[ext_resource type="Texture2D" uid="uid://di101e3rc3ddn" path="res://Assets/Sprites/Characters/Frisk/15.png" id="17_jfliu"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_dnnte"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_0c3dt")
+}],
+"loop": true,
+"name": &"idle_down",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("7_akdbi")
+}],
+"loop": true,
+"name": &"idle_left",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("11_7amgy")
+}],
+"loop": true,
+"name": &"idle_right",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("15_1b18j")
+}],
+"loop": true,
+"name": &"idle_up",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_e3exe")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_0c3dt")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_bqijg")
+}, {
+"duration": 1.0,
+"texture": ExtResource("5_pdypf")
+}],
+"loop": true,
+"name": &"move_down",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("6_6xhxs")
+}, {
+"duration": 1.0,
+"texture": ExtResource("7_akdbi")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_tlk71")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_ivpqf")
+}],
+"loop": true,
+"name": &"move_left",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("10_t2irm")
+}, {
+"duration": 1.0,
+"texture": ExtResource("11_7amgy")
+}, {
+"duration": 1.0,
+"texture": ExtResource("12_w1fbm")
+}, {
+"duration": 1.0,
+"texture": ExtResource("13_mbo1r")
+}],
+"loop": true,
+"name": &"move_right",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("14_rp2ob")
+}, {
+"duration": 1.0,
+"texture": ExtResource("15_1b18j")
+}, {
+"duration": 1.0,
+"texture": ExtResource("16_y1r60")
+}, {
+"duration": 1.0,
+"texture": ExtResource("17_jfliu")
+}],
+"loop": true,
+"name": &"move_up",
+"speed": 5.0
+}]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_6f8jb"]
+
+[node name="Frisk" type="CharacterBody2D" unique_id=795731774 node_paths=PackedStringArray("animated_sprite", "ray_cast") groups=["Player"]]
+script = ExtResource("1_y0jvg")
+animated_sprite = NodePath("AnimatedSprite2D")
+ray_cast = NodePath("RayCast2D")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=874263446]
+y_sort_enabled = true
+scale = Vector2(0.5, 0.5)
+sprite_frames = SubResource("SpriteFrames_dnnte")
+animation = &"idle_down"
+offset = Vector2(0, -29)
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="." unique_id=1718281401]
+position = Vector2(0, -6)
+scale = Vector2(0.8, 0.8)
+shape = SubResource("CircleShape2D_6f8jb")
+
+[node name="RayCast2D" type="RayCast2D" parent="." unique_id=104766071]
+position = Vector2(0, -6)
+target_position = Vector2(0, 20)
+
+[node name="Camera2D" type="Camera2D" parent="." unique_id=1349435469]
+zoom = Vector2(2, 2)

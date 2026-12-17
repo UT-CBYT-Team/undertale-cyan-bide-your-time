@@ -1,0 +1,130 @@
+[gd_scene format=3 uid="uid://tvhhad73mxnr"]
+
+[ext_resource type="Texture2D" uid="uid://xwecbggwieof" path="res://Assets/Sprites/Battle/Buttons/FIGHT 0.png" id="1_dn3xj"]
+[ext_resource type="Script" uid="uid://7q00lt6gbrxm" path="res://Scenes/Battle/Button/battle_button.gd" id="1_fxbwk"]
+[ext_resource type="Texture2D" uid="uid://bv3l27jx6gpf7" path="res://Assets/Sprites/Battle/Buttons/FIGHT 1.png" id="2_fxbwk"]
+[ext_resource type="Texture2D" uid="uid://ym87gefvy47t" path="res://Assets/Sprites/Battle/Buttons/ACT 0.png" id="3_l2yf7"]
+[ext_resource type="Texture2D" uid="uid://cv8i3fpdcdod4" path="res://Assets/Sprites/Battle/Buttons/ACT 1.png" id="4_sly1r"]
+[ext_resource type="Texture2D" uid="uid://ddgahv5bp4t65" path="res://Assets/Sprites/Battle/Buttons/ITEM 0.png" id="5_ji0tl"]
+[ext_resource type="Texture2D" uid="uid://o38bqq1auh4c" path="res://Assets/Sprites/Battle/Buttons/ITEM 1.png" id="6_vbm2o"]
+[ext_resource type="Texture2D" uid="uid://dmt6xyahv2yk1" path="res://Assets/Sprites/Battle/Buttons/MERCY 0.png" id="7_evs0m"]
+[ext_resource type="Texture2D" uid="uid://b54ptltvfa5n2" path="res://Assets/Sprites/Battle/Buttons/MERCY 1.png" id="8_f5tji"]
+[ext_resource type="Texture2D" uid="uid://dh86qhj3kgd0f" path="res://Assets/Sprites/Battle/Buttons/NO ITEM 0.png" id="8_sly1r"]
+[ext_resource type="Texture2D" uid="uid://d4fdg1y8jwv20" path="res://Assets/Sprites/Battle/Buttons/NO ITEM 1.png" id="9_ji0tl"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_7mp78"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_dn3xj")
+}, {
+"duration": 1.0,
+"texture": ExtResource("2_fxbwk")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_ivwlj"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_l2yf7")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_sly1r")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_b00eg"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_ji0tl")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_vbm2o")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_sly1r")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_ji0tl")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("8_sly1r")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_ji0tl")
+}],
+"loop": 1,
+"name": &"no_item",
+"speed": 5.0
+}]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_hoyds"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("7_evs0m")
+}, {
+"duration": 1.0,
+"texture": ExtResource("8_f5tji")
+}],
+"loop": 1,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="BattleButton" type="Node2D" unique_id=1036270355 node_paths=PackedStringArray("fight_button", "act_button", "item_button", "mercy_button", "fight_marker", "act_marker", "item_marker", "mercy_marker") groups=["BattleButton"]]
+script = ExtResource("1_fxbwk")
+fight_button = NodePath("FightButton")
+act_button = NodePath("ActButton")
+item_button = NodePath("ItemButton")
+mercy_button = NodePath("MercyButton")
+fight_marker = NodePath("FightButton/Marker2D")
+act_marker = NodePath("ActButton/Marker2D")
+item_marker = NodePath("ItemButton/Marker2D")
+mercy_marker = NodePath("MercyButton/Marker2D")
+
+[node name="FightButton" type="AnimatedSprite2D" parent="." unique_id=1353304912]
+position = Vector2(87, 453)
+sprite_frames = SubResource("SpriteFrames_7mp78")
+frame = 1
+speed_scale = 0.0
+
+[node name="Marker2D" type="Marker2D" parent="FightButton" unique_id=1397348350]
+position = Vector2(-39, 1)
+
+[node name="ActButton" type="AnimatedSprite2D" parent="." unique_id=2129537229]
+position = Vector2(240, 453)
+sprite_frames = SubResource("SpriteFrames_ivwlj")
+speed_scale = 0.0
+
+[node name="Marker2D" type="Marker2D" parent="ActButton" unique_id=34476299]
+position = Vector2(-37, 1)
+
+[node name="ItemButton" type="AnimatedSprite2D" parent="." unique_id=1214422145]
+position = Vector2(400, 453)
+sprite_frames = SubResource("SpriteFrames_b00eg")
+speed_scale = 0.0
+
+[node name="Marker2D" type="Marker2D" parent="ItemButton" unique_id=373765571]
+position = Vector2(-39, 1)
+
+[node name="MercyButton" type="AnimatedSprite2D" parent="." unique_id=1996752061]
+position = Vector2(555, 453)
+sprite_frames = SubResource("SpriteFrames_hoyds")
+speed_scale = 0.0
+
+[node name="Marker2D" type="Marker2D" parent="MercyButton" unique_id=561584283]
+position = Vector2(-39, 1)

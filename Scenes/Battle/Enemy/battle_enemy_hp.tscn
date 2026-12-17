@@ -1,0 +1,12 @@
+[gd_scene format=3 uid="uid://c06ycnwkq0gc2"]
+
+[ext_resource type="Script" uid="uid://c0h6kplt31tj4" path="res://Scenes/Battle/Enemy/battle_enemy_hp.gd" id="1_2ogki"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2ogki"]
+bg_color = Color(1, 1, 1, 1)
+
+[node name="BattleEnemyHp" type="Panel" unique_id=1154029342]
+offset_right = 40.0
+offset_bottom = 40.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_2ogki")
+script = ExtResource("1_2ogki")

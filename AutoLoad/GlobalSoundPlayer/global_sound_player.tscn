@@ -1,0 +1,10 @@
+[gd_scene format=3 uid="uid://c0vgihxqaiv7h"]
+
+[ext_resource type="Script" uid="uid://bnl2dy625g1il" path="res://AutoLoad/GlobalSoundPlayer/global_sound_player.gd" id="1_kt8wj"]
+
+[sub_resource type="AudioStreamPolyphonic" id="AudioStreamPolyphonic_fbnca"]
+polyphony = 128
+
+[node name="GlobalSoundPlayer" type="AudioStreamPlayer" unique_id=1546541873]
+stream = SubResource("AudioStreamPolyphonic_fbnca")
+script = ExtResource("1_kt8wj")

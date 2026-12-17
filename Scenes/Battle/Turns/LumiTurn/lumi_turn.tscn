@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://bkedm1wpu8xvq" path="res://Scenes/Battle/Turns/LumiTurn/lumi_turn.gd" id="1_turn"]
+
+[node name="LumiTurn" type="Node2D"]
+script = ExtResource("1_turn")

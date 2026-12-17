@@ -1,0 +1,72 @@
+[gd_scene format=3 uid="uid://c4uubxyf1p0h0"]
+
+[ext_resource type="Script" uid="uid://biha1g8okaxen" path="res://Scenes/Battle/Battles/EncounterLumi/encounter_lumi.gd" id="1_encounter"]
+[ext_resource type="Texture2D" uid="uid://7swd61xywaxd" path="res://Assets/Sprites/Battle/Backgrounds/lumi_starry_bg.png" id="2_bg"]
+[ext_resource type="PackedScene" path="res://Scenes/Battle/Enemy/Lumi/lumi_enemy.tscn" id="3_enemy"]
+[ext_resource type="PackedScene" uid="uid://tvhhad73mxnr" path="res://Scenes/Battle/Button/battle_button.tscn" id="4_button"]
+[ext_resource type="PackedScene" uid="uid://jspxs824deg3" path="res://Scenes/Battle/UI/battle_ui.tscn" id="5_ui"]
+[ext_resource type="PackedScene" uid="uid://ck6moe5vaic1y" path="res://Scenes/Battle/Arena/battle_arena.tscn" id="6_arena"]
+[ext_resource type="PackedScene" uid="uid://de2ct1c0cwrn3" path="res://Scenes/Battle/PlayerSoul/PlayerSoulRed/battle_player_soul_red.tscn" id="7_soul"]
+[ext_resource type="PackedScene" path="res://Scenes/Battle/Turns/LumiTurn/lumi_turn.tscn" id="8_turn"]
+[ext_resource type="PackedScene" uid="uid://wske42bao1oo" path="res://Scenes/Battle/Menu/battle_menu.tscn" id="9_menu"]
+[ext_resource type="PackedScene" uid="uid://j2pf0c5uiiy5" path="res://Scenes/Battle/Camera/battle_camera.tscn" id="10_camera"]
+[ext_resource type="PackedScene" uid="uid://b3hdtxqrrbnl0" path="res://Scenes/Battle/Dialog/battle_dialog.tscn" id="11_dialog"]
+[ext_resource type="PackedScene" uid="uid://b6hvftesfmju1" path="res://Scenes/Battle/EnemyDialog/battle_enemy_dialog.tscn" id="12_enemy_dialog"]
+[ext_resource type="PackedScene" uid="uid://cfuldlohyjp4d" path="res://Scenes/Battle/Damage/battle_damage.tscn" id="13_damage"]
+
+[node name="EncounterLumi" type="Node2D" unique_id=1707402111 node_paths=PackedStringArray("button", "player", "ui", "arena", "menu", "dialog", "enemy_dialog") groups=["Battle"]]
+script = ExtResource("1_encounter")
+display_name = "[speed=0.015]*[@]微光[@]精灵[@]LUMI[@]挡住了[@]去路！[speed=0.02]"
+can_flee = true
+button = NodePath("BattleButton")
+player = NodePath("BattlePlayerSoulRed")
+ui = NodePath("BattleUI")
+arena = NodePath("BattleArena")
+menu = NodePath("BattleMenu")
+dialog = NodePath("BattleDialog")
+enemy_dialog = NodePath("BattleEnemyDialog")
+
+[node name="Backdrop" type="Sprite2D" parent="." unique_id=1827882271]
+position = Vector2(320, 240)
+texture = ExtResource("2_bg")
+
+[node name="Lumi" parent="." unique_id=180454545 instance=ExtResource("3_enemy")]
+position = Vector2(320, 150)
+
+[node name="BattleButton" parent="." unique_id=1896850644 instance=ExtResource("4_button")]
+
+[node name="BattleUI" parent="." unique_id=898283732 instance=ExtResource("5_ui")]
+
+[node name="BattleArena" parent="." unique_id=1182159678 instance=ExtResource("6_arena")]
+position = Vector2(320, 320)
+
+[node name="BattlePlayerSoulRed" parent="." unique_id=298683444 instance=ExtResource("7_soul")]
+position = Vector2(48, 454)
+default_damage = 3.0
+hit_invincibility_frames = 36
+can_move = false
+
+[node name="LumiTurnRain" parent="." unique_id=642699265 instance=ExtResource("8_turn")]
+
+[node name="LumiTurnSides" parent="." unique_id=184147997 instance=ExtResource("8_turn")]
+pattern_id = 1
+duration = 5.2
+wave_interval = 0.5
+wave_count = 6
+bullet_speed = 280.0
+
+[node name="BattleMenu" parent="." unique_id=923726381 instance=ExtResource("9_menu")]
+
+[node name="BattleCamera" parent="." unique_id=1954395462 instance=ExtResource("10_camera")]
+
+[node name="BattleDialog" parent="." unique_id=1765791878 instance=ExtResource("11_dialog")]
+visible = false
+
+[node name="BattleEnemyDialog" parent="." unique_id=1271369525 instance=ExtResource("12_enemy_dialog")]
+visible = false
+position = Vector2(369, 101)
+
+[node name="BattleDamage" parent="." unique_id=995264196 instance=ExtResource("13_damage")]
+
+[connection signal="dialog_finished" from="BattleDialog" to="." method="_on_battle_dialog_dialog_finished"]
+[connection signal="dialog_finished" from="BattleEnemyDialog" to="." method="_on_battle_enemy_dialog_dialog_finished"]

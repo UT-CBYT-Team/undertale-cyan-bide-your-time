@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://b6hvftesfmju1"]
+
+[ext_resource type="PackedScene" uid="uid://cesh18gko81j7" path="res://Scenes/TextTyper/text_typer.tscn" id="1_bmg1p"]
+[ext_resource type="Script" uid="uid://dibjusiyfgol0" path="res://Scenes/Battle/EnemyDialog/battle_enemy_dialog.gd" id="1_y64vs"]
+[ext_resource type="Texture2D" uid="uid://cysqsgiqkxtcp" path="res://Assets/Sprites/Battle/UI/DialogBubbles/rightwide.png" id="3_k30nx"]
+[ext_resource type="Texture2D" uid="uid://cftlbpen0dcb1" path="res://Assets/Sprites/Battle/UI/DialogBubbles/leftwide.png" id="4_kwt58"]
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_cc4ll"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("3_k30nx")
+}, {
+"duration": 1.0,
+"texture": ExtResource("4_kwt58")
+}],
+"loop": true,
+"name": &"default",
+"speed": 5.0
+}]
+
+[node name="BattleEnemyDialog" type="Node2D" unique_id=665844866 node_paths=PackedStringArray("control", "typer", "wide_sprite")]
+script = ExtResource("1_y64vs")
+control = NodePath("Control")
+typer = NodePath("Control/TextTyper")
+wide_sprite = NodePath("Control/WideSprite")
+
+[node name="Control" type="Control" parent="." unique_id=2009323683]
+layout_mode = 3
+anchors_preset = 0
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="WideSprite" type="AnimatedSprite2D" parent="Control" unique_id=394122010]
+position = Vector2(118, 51)
+sprite_frames = SubResource("SpriteFrames_cc4ll")
+
+[node name="TextTyper" parent="Control" unique_id=1882426832 instance=ExtResource("1_bmg1p")]
+layout_mode = 0
+offset_left = 36.0
+offset_top = 6.0
+offset_right = 678.0
+offset_bottom = 488.0
+theme_override_colors/default_color = Color(0, 0, 0, 1)
+theme_override_font_sizes/normal_font_size = 18
+text = "你好你是谁？
+你好你是谁？
+你好你是谁？"

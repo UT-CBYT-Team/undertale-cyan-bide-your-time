@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://c000w8etvbqjj"]
+
+[ext_resource type="PackedScene" uid="uid://esum8q7l0wcp" path="res://Scenes/Objects/overworld_object.tscn" id="1_gsmo2"]
+[ext_resource type="Script" uid="uid://c288vja2t62hk" path="res://Scenes/Objects/Objects/box.gd" id="2_ewyq3"]
+[ext_resource type="Texture2D" uid="uid://djv2uk36xxd2t" path="res://Assets/Sprites/Objects/Box/spr_chestbox_0.png" id="3_xv3hf"]
+
+[node name="Box" unique_id=1460542269 instance=ExtResource("1_gsmo2")]
+script = ExtResource("2_ewyq3")
+
+[node name="Sprite2D" parent="." index="0" unique_id=401533498]
+texture = ExtResource("3_xv3hf")

@@ -1,0 +1,51 @@
+[gd_scene format=3 uid="uid://bp5ktd0c8npua"]
+
+[ext_resource type="Texture2D" uid="uid://42qqsrxiq8es" path="res://Assets/Sprites/Menu/logo.png" id="1_3ymnh"]
+[ext_resource type="Script" uid="uid://bj74cnapbt6ce" path="res://Scenes/Menu/menu.gd" id="1_j7r1e"]
+[ext_resource type="Texture2D" uid="uid://dp1w3ipitsu60" path="res://Assets/Sprites/Menu/PZ.png" id="2_3qr6s"]
+[ext_resource type="PackedScene" uid="uid://ccs1kgu63luyh" path="res://Scenes/Rooms/RoomTest1/room_test_1.tscn" id="2_8inha"]
+[ext_resource type="AudioStream" uid="uid://bpnuu11ibyidx" path="res://Assets/Sounds/logo.ogg" id="3_3qr6s"]
+
+[node name="Menu" type="Control" unique_id=1935019873]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+script = ExtResource("1_j7r1e")
+next_scene = ExtResource("2_8inha")
+
+[node name="TextureRect" type="TextureRect" parent="." unique_id=408871809]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 20.0
+offset_bottom = 20.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = ExtResource("1_3ymnh")
+stretch_mode = 5
+
+[node name="Sprite2D" type="Sprite2D" parent="." unique_id=1313184056]
+visible = false
+position = Vector2(320, 400)
+texture = ExtResource("2_3qr6s")
+
+[node name="AudioStreamPlayer" type="AudioStreamPlayer" parent="." unique_id=279751206]
+stream = ExtResource("3_3qr6s")
+autoplay = true
+
+[node name="Timer" type="Timer" parent="." unique_id=586075659]
+wait_time = 3.0
+one_shot = true
+autostart = true
+
+[connection signal="timeout" from="Timer" to="." method="_on_timer_timeout"]

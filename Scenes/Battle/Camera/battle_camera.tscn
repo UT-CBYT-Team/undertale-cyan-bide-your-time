@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://j2pf0c5uiiy5"]
+
+[ext_resource type="Script" uid="uid://ccwnetg6r0po5" path="res://Scenes/Battle/Camera/battle_camera.gd" id="1_x8oqn"]
+
+[node name="BattleCamera" type="Camera2D" unique_id=1585173496]
+script = ExtResource("1_x8oqn")
