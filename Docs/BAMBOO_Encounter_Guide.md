@@ -4,7 +4,7 @@
 
 - FIGHT：斩击、命中/MISS、原版字图伤害数字、击杀。
 - ACT：“查看”“交流”两个行动，行动有台词和效果。
-- ITEM：读取 `GameData.player_inventory`，使用背包里的物品。
+- ITEM：读取 `GameData.player_inventory`，用当前物品的 `_used()` 等钩子执行操作。普通回血通过资料中的 `effects` 复用基类逻辑，效果不按物品名分支（见第 4 步）。
 - MERCY：交流两次后 Spare 变黄，可以饶恕；FLEE 可以逃跑。
 - 敌人回合：Bamboo 说一句台词，然后从上方落下竹叶弹幕；玩家 HP 归零会进入死亡对话。
 - 打完回到大地图，经验、金币、HP、消耗掉的物品保留在 `GameData` 中。
@@ -12,6 +12,8 @@
 > 这份手册不新增“宽数据”Resource，也不靠检查器里的一排 `@export` 数值来定义战斗。场景只负责节点和位置；本场的数值、台词、条件和弹幕都写在 `encounter_bamboo.gd`、`bamboo_turn.gd`、`bamboo_bullet.gd` 里。
 >
 > 这不是“只能改数”的模板：以后要加第二套弹幕、第三个行动、特殊饶恕条件，直接在这些脚本里加分支、加变量或新建一个回合脚本即可。
+>
+> 物品部分另见第 4 步：资料和规则分开登记，已有的共享 `_used()` 可以处理数据中列出的回复量。但世界面板与各遭遇战当前的扣槽流程不同，接入新物品时要核对实际入口；本步不要求另建一个 `ItemData.gd`。
 
 ---
 
@@ -298,46 +300,50 @@ func _refresh_mercy_label() -> void:
 
 ## 第 4 步：写 ITEM
 
-菜单会把选中的物品显示名传给 `item_dialog(_slot)`。这里在背包里找到对应物品，调用物品自己的 `_used()`；物品的实际效果（例如恢复 HP、移除物品、生成 `used_text`）写在物品脚本里，战斗这边只负责显示。
+菜单会把选中的物品显示名传给 `item_dialog(_slot)`。
 
-把原来的 `item_dialog` 替换成：
+**物品登记自己的数值和文案，效果逻辑交给公共方法。** 当前[怪物糖果](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemMonsterCandy.gd#L5-L24>)就是一例：物品资料声明 `"effects": [5.0]`，`_used()` 沿用[基类](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemBase.gd#L38-L63>)的通用回血逻辑，没有另写“给玩家加 5 HP、封顶”的函数。不同的回血量只需不同的数值，不因物品名或回血量新增效果分支。原理见 [Item：把物品资料和效果逻辑分开](ITEM_DATA_GUIDE.md)。
+
+### 4-1. 当前已有：数据加通用回血
+
+[物品基类](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemBase.gd#L38-L63>)通过 `get_item_data()` 取得当前物品的资料；`_used(slot)` 读取其中的 `effects`，逐个把数值加到 `GameData.player_hp`，并把结果限制在 `0.0` 至 `GameData.player_maxhp`。只遍历 `INT` / `FLOAT`，非数字条目跳过。**这个字段目前只表达 HP 回复，不会施加负面数值，也不会发放物品或触发跨回合效果。** `effects` 缺失或为 `null` 时直接返回；有数组但全为非数字条目时，也不会回血。
+
+[怪物糖果](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemMonsterCandy.gd#L5-L24>)的 `DATA` 是给使用、查看、丢弃分角色的资料示例。`heal` 是物品资料里的回复量，**共享 `_used()` 实际读的是 `effects`**；用它新增同机制回血物品时，按下面的结构登记，别只填 `heal`：
 
 ```gdscript
-func item_dialog(_slot) -> void:
-	if _battle_over:
-		return
-
-	var item_name : String = str(_slot)
-	var item_index : int = -1
-
-	for i : int in GameData.player_inventory.size():
-		var candidate : BaseItem = GameData.player_inventory[i]
-		if is_instance_valid(candidate) and str(candidate._get_display_name()) == item_name:
-			item_index = i
-			break
-
-	var lines : Array[String] = []
-
-	if item_index == -1:
-		lines = ["[*]你摸了摸口袋，却没有找到它。"]
-	else:
-		var item : BaseItem = GameData.player_inventory[item_index]
-		item._used(item_index)
-		if item.used_text.is_empty():
-			lines = ["[*]你使用了" + item_name + "。"]
-		else:
-			for line in item.used_text:
-				lines.append(str(line))
-
-	_show_player_dialog(lines, Callable(self, "_begin_enemy_phase"))
+# 资料示意：新建一个“小型回复药”时需要的登记结构。
+var DATA := {
+	"name": "小型回复药",
+	"heal": 15.0,
+	"used_text": ["[*]你喝下了小型回复药。"],
+	"info_text": ["[*]回复 15 HP。"],
+	"drop_text": ["[*]你倒掉了小型回复药。"],
+	"effects": [15.0],
+}
 ```
 
-这里有两个容易踩的点：
+这些键在 `DATA` 中说明单位和文案，来自同一个物品的使用资料。要让一份新物品能在当前工程中被创建和读档，它仍需在基类体系下提供稳定的 `_get_id()` 等资料入口，并在 [ItemDB 的注册位置](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/ItemDataBase/item_db.gd#L15-L49>)接入；当前已有的注册原型和 `new_instance()` 都要保留。这不是只往一张现成表加一行就能生成物品：工程里没有统管的 `ItemData.gd` 数据表。仅有一个不同回复量的普通回血物品，不必增加回血函数，也不该把它的处理复制到 ITEM 分支里。
 
-- 物品的方法名是 `_get_display_name()` 和 `_used(slot)`，两处都有前导下划线。
-- `_used()` 的参数是背包槽位 `item_index`，不是物品名字符串。
+### 4-2. 使用由谁结算：不要让同一个效果接两次
 
-本项目现有的 `ItemStarCandy` 就是一个能真回血的物品；`ItemPie` 的注释虽然写着恢复 99 HP，但它的 `_used()` 目前只改文字并移除，没有改 `GameData.player_hp`。ITEM 里想显示回血文字，直接用 `ItemStarCandy` 验证即可，不要以为是战斗脚本漏了扣血。`ItemXR` 也只是展示物品。
+**`_used()` 只处理物品的使用效果，不负责扣除物品。** 当前入口的差别必须看准：
+
+| 入口 | 实际做法 |
+| --- | --- |
+| [世界物品面板](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/OverworldUIManager/item_panel.gd#L103-L114>) | 选中槽里的对象，调用 `item._used(item_select)` 后读取文本。通用回血执行了，但此面板本身不扣物品。 |
+| [Bamboo 的 ITEM](</D:/Desktop/game/undertale-cyan-bide-your-time/Scenes/Battle/Battles/EncounterBamboo/encounter_bamboo.gd#L181-L209>) | 调用 `_used(item_index)` 后，在 `item_dialog` 中**无条件**扣一次；是否回满、行动是否允许在这里都不是扣之前的条件。 |
+| [LUMI 的 ITEM](</D:/Desktop/game/undertale-cyan-bide-your-time/Scenes/Battle/Battles/EncounterLumi/encounter_lumi.gd#L185-L207>) | 找到物品、调用 `_used(item_index)` 并读取文案，不在这里扣物品。 |
+
+因此，把存量食物统一交给 `_used()` 会增加实际回血，但不会自动让所有菜单都扣物品。不要把扣物品加到公共回血中，也不要在调用 `_used()` 的战斗分支里再减一次 HP。新回血条目在不同入口的行为差异，应单独确认并测试。基类的 `_info()`、`_drop()` 仍是空钩子，自行处理查看和丢弃的旧物品保留各自已有的行为。
+
+### 4-3. 接入前要核对的范围
+
+- **扣物品会移动槽位。** [背包移除](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/GameData/game_data.gd#L254-L258>)用 `remove_at()` 后补回空槽，后续物品左移，容量计数也变化。[Bamboo](</D:/Desktop/game/undertale-cyan-bide-your-time/Scenes/Battle/Battles/EncounterBamboo/encounter_bamboo.gd#L201-L207>)会更新自己的试用物品槽，别漏掉这种后续引用，也不要把显示名当槽位编号。
+- **显示名只用于当前选物的匹配。** [战斗菜单](</D:/Desktop/game/undertale-cyan-bide-your-time/Scenes/Battle/Menu/battle_menu_info.gd#L271-L320>)目前根据背包里的物品对象填充选项；[存档](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/GameData/game_data.gd#L64-L136>)按槽保存 `_get_id()` 的字符串，读档用 [ItemDB](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/ItemDataBase/item_db.gd#L25-L49>)重建对象。ID 用来识别和恢复物品，不能拿它当新效果的选择条件。
+- **已有回血入口不等于全体迁移。** [星光糖](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemStarCandy.gd#L27-L49>)自己回血 8、写文案并扣槽；[派](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemPie.gd#L25-L45>)的使用只改文案和扣槽，说明文字写回复 99 并不表示已回血；[XR](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemXR.gd#L24-L44>)的使用、丢弃各自扣槽，没有回血。不要仅凭这些旧物品的名字或文案改写它们的实际行为。
+- **共享的只有能共享的规则。** 回血以外的消耗、内容物奖励、状态能力、次数限制或取消消耗，目前没有统一的声明式结算系统；不要把 `effects` 写成另一套“任意效果表”。以后确实需要新的机制，再另做有明确参数和边界的公共逻辑；不必因为有了新物品就复制旧函数，也不必为了消除一个分支提前引入整套框架。
+
+**新回血物品的最少验证：** 已受伤时确切的回复量、不超过最大 HP、满血使用后的背包结果、没有 `effects` 或 `effects` 为 `null` 时不套用回血；在新物品所在的菜单里确认扣数、槽位移动和对话。本节的例子描述扩展位置，不是已经接入的测试物品。
 
 ---
 
@@ -779,7 +785,7 @@ Assets/Sprites/Battle/Bullets/bamboo/bamboo_leaf.png
 3. **ACT → 交流两次**：第二次交流后，对话框提示 Spare 变黄，底部 MERCY 的 Spare 应为黄色；第三次选择 MERCY → Spare 应进入饶恕对话并返回房间。
 4. **MERCY → Flee**：`can_flee=true`，应直接进入逃跑对话并返回。
 5. **FIGHT**：命中时显示像素伤害数字并扣血，抽空判定条显示 MISS 且不扣血；HP 打到 0 后出现胜利对话，奖励 30 EXP 和 15 G。若敌人剩 1 HP 还活着，之后应进入敌人回合。
-6. **ITEM**：打开物品面板，使用 `ItemStarCandy` 应实际回复 HP 并显示 `used_text`；用 `ItemXR` 应只显示文字并消失。
+6. **ITEM**：不是只检查回血函数，而是进入 Bamboo 的战斗物品菜单。确认选中的槽位、显示的名字、执行 `_used()` 后的 HP、文案，以及随后按场规则处理的扣槽。现有试用怪物糖果的 `effects: [5.0]` 走共享恢复逻辑，且仍由 Bamboo 入口移除；把它的回复量换到全满时，已满 HP 不越界，但物品移除不能被写成“只有没满血才扣”。旧派仅写恢复文案和移除；旧 XR 的使用无回血。别把一个入口的回血或扣除结果套到其他菜单上。
 7. **死亡**：在弹幕回合站着不动，直到 HP 归零。应清掉子弹并显示死亡对话；确认后 HP 回满并回标题。
 8. **触发器**：把 `Scenes/Battle/Enemy/battle_enemy.gd` 的中性默认值恢复后，再从房间走到触发器，确认进入的是 Bamboo 而不是 LUMI。战斗结束后确认回到 `RETURN_SCENE_PATH`。
 
@@ -793,7 +799,7 @@ Assets/Sprites/Battle/Bullets/bamboo/bamboo_leaf.png
 - **不要调用基类的 `end_turn()`。** 它会 `queue_free()` 自己；Bamboo 的单回合循环必须重写（第 7 步已经重写）。
 - **ACT 行动名和数组必须一致。** 菜单显示的是 `enemy.enemy_action`；`_slot` 不带 `* ` 前缀；大小写、中文版本都要匹配。
 - **对话换行。** 战斗对话框和敌人气泡都不会自动折行得很好；中文长句手动加 `\n`，并用 `[align]` 居中第二行（和 LUMI 的写法一致）。
-- **物品 `_used()` 的槽位。** 用 `item._used(item_index)`，不是名字。
+- **共用效果，不等于共用扣槽。** 当前 `effects` 只表达 HP 修复量，`heal` 不是它的入口；Bamboo 的 `item_dialog` 在 `_used()` 后无条件扣槽，世界面板和 LUMI 当前不这样扣。保留槽号和物品身份，不要在战斗脚本按物品名添加效果分支。第 4 步说明现有接口与边界，不要求改造成新的物品表。
 - **基类默认值。** 完成本手册后把 `Scenes/Battle/Enemy/battle_enemy.gd` 里的 Bamboo 默认值清理掉，避免其他遭遇战“凭空变成 Bamboo”。本场数据以场景根节点和 `Bamboo` 子节点的检查器值为准，脚本里的 `_ready()` 只重置 `BattleData` 状态。
 - **返回与存档。** `_finish_battle` 之后不会自动存档；玩家在大地图存档点保存后才会写入 `user://save.ini`。
 - **`_battle_over` 保护。** 结束战斗后还可能有输入/计时器回调进来，所以第 6 步的两个通用回调要加保护，FIGHT/ACT/ITEM/MERCY 钩子也要保留开头的 `if _battle_over: return`。
@@ -831,9 +837,11 @@ Scenes/Battle/Battles/EncounterBamboo/
 - `_ready`
 - FIGHT：`is_about_to_attack`、`is_attacking`、`damage_popup`、`after_dealing_damage`、`_wait_then_win`、`_flash_enemy`
 - ACT：`enemy_action_dialog`、`_refresh_mercy_label`
-- ITEM：`item_dialog`
+- ITEM：`item_dialog`（调用物品共有的回血方式；数据、入口和扣除规则见第 4 步）
 - MERCY：`after_choosing_spare`、`after_choosing_flee`
 - 收尾：`_finish_battle`、`on_player_defeated`、`_clear_all_bullets`、`_return_to_overworld`、`_leave_after_death`
 - 通用对话：`_show_player_dialog`、`_on_battle_dialog_dialog_finished`、`_on_battle_enemy_dialog_dialog_finished`、`_begin_enemy_phase`
+
+物品效果示例沿用现有 `Scripts/Items/ItemBase.gd` 的共享逻辑，不另外添加 `Scripts/Items/ItemData.gd`。
 
 完成后可以删掉文件里的 `[占位符]` 注释。`_finish_battle()` 只应通过 `_show_player_dialog(lines, leave_callback)` 进入结束对话。

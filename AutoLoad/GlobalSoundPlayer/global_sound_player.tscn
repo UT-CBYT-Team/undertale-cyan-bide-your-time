@@ -7,4 +7,5 @@ polyphony = 128
 
 [node name="GlobalSoundPlayer" type="AudioStreamPlayer" unique_id=1546541873]
 stream = SubResource("AudioStreamPolyphonic_fbnca")
+max_polyphony = 2
 script = ExtResource("1_kt8wj")

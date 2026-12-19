@@ -8,6 +8,10 @@
 [ext_resource type="PackedScene" uid="uid://c2c670mau5kxj" path="res://Scenes/Objects/Trigger/NextRoomTrigger/next_room_trigger.tscn" id="5_y2gnt"]
 [ext_resource type="PackedScene" uid="uid://co6mjn6g1g2ce" path="res://Scenes/Objects/SpawnPoint/spawn_point.tscn" id="6_8tydl"]
 [ext_resource type="PackedScene" uid="uid://d22pviwo8l28n" path="res://Scenes/Objects/Trigger/EncounterTrigger/encounter_trigger.tscn" id="7_4tkxe"]
+[ext_resource type="Script" uid="uid://uyyb2u6fykw1" path="res://Scenes/Objects/Trigger/EncounterTrigger/encounter_trigger.gd" id="8_test_start"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_bamboo_test"]
+size = Vector2(42, 42)
 
 [node name="RoomTest1" type="Node2D" unique_id=575723320]
 y_sort_enabled = true
@@ -40,7 +44,18 @@ spawn_id = 1
 
 [node name="EncounterTrigger" parent="." unique_id=62221609 instance=ExtResource("7_4tkxe")]
 position = Vector2(405, 265)
-encounter_scene = "res://Scenes/Battle/Battles/EncounterLumi/encounter_lumi.tscn"
+encounter_scene = "uid://bocqvfwdkmtjt"
 
 [node name="Sign2" parent="." unique_id=1327192792 instance=ExtResource("3_yaq83")]
 position = Vector2(311, 347)
+
+[node name="BambooTestTrigger" type="Area2D" parent="." unique_id=1850261137]
+position = Vector2(292, 286)
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+script = ExtResource("8_test_start")
+encounter_scene = "res://Scenes/Battle/Battles/EncounterBamboo/encounter_bamboo.tscn"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="BambooTestTrigger" unique_id=1365815888]
+shape = SubResource("RectangleShape2D_bamboo_test")

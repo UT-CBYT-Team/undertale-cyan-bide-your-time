@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://7ruqciqix5r6"]
+
+[ext_resource type="Script" uid="uid://bcgq3dajvqke2" path="res://Scenes/Battle/Turns/BambooTurn/bamboo_turn.gd" id="1_ebc67"]
+
+[node name="BambooTurn" type="Node2D" unique_id=1929723618]
+script = ExtResource("1_ebc67")

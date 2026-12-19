@@ -33,9 +33,38 @@ func _get_display_name() -> StringName
 func _get_id() -> StringName
 
 
+# 物品资料默认只由名称、ID、类别和基类文本组成。
+# 子类可覆盖为常量表来补充数值或复用其它物品的字段，不按 ID 读取硬编码资料。
+func get_item_data() -> Dictionary:
+	return {
+		"id": _get_id(),
+		"name": _get_display_name(),
+		"type": _get_type(),
+		"value": _get_value(),
+		"used_text": used_text,
+		"info_text": info_text,
+		"drop_text": drop_text,
+	}
+
+
+# effects 填恢复 HP 的数值，例如 [5.0]；不填或为 null 时沿用旧物品实现。
+# 结算效果后保留当前物品的 used_text；扣除物品由使用入口负责。
+func _used(slot: int) -> void:
+	var effects = get_item_data().get("effects")
+	if effects == null:
+		return
+	var lines : Array[String] = used_text.duplicate()
+	for effect in effects:
+		if typeof(effect) not in [TYPE_INT, TYPE_FLOAT]:
+			continue
+		GameData.player_hp = clampf(
+			GameData.player_hp + maxf(0.0, float(effect)), 0.0, GameData.player_maxhp
+		)
+	used_text = lines
+
+
 # 使用物品的默认实现：空操作；子类可记录 used_text 并修改物品栏。
-func _used(_slot : int) -> void:
-	pass
+# （已由上面的效果或旧钩子实现）
 
 
 # 查看物品的默认实现：空操作；子类可填充 info_text。

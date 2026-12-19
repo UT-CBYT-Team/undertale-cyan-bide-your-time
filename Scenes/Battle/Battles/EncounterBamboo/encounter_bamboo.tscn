@@ -7,18 +7,20 @@
 [ext_resource type="PackedScene" uid="uid://jspxs824deg3" path="res://Scenes/Battle/UI/battle_ui.tscn" id="4_ui"]
 [ext_resource type="PackedScene" uid="uid://ck6moe5vaic1y" path="res://Scenes/Battle/Arena/battle_arena.tscn" id="5_arena"]
 [ext_resource type="PackedScene" uid="uid://de2ct1c0cwrn3" path="res://Scenes/Battle/PlayerSoul/PlayerSoulRed/battle_player_soul_red.tscn" id="6_soul"]
-[ext_resource type="PackedScene" uid="uid://c5amtx2bvodeb" path="res://Scenes/Battle/Turns/battle_turn.tscn" id="7_turn"]
 [ext_resource type="PackedScene" uid="uid://wske42bao1oo" path="res://Scenes/Battle/Menu/battle_menu.tscn" id="8_menu"]
 [ext_resource type="PackedScene" uid="uid://j2pf0c5uiiy5" path="res://Scenes/Battle/Camera/battle_camera.tscn" id="9_camera"]
 [ext_resource type="PackedScene" uid="uid://b3hdtxqrrbnl0" path="res://Scenes/Battle/Dialog/battle_dialog.tscn" id="10_dialog"]
 [ext_resource type="PackedScene" uid="uid://b6hvftesfmju1" path="res://Scenes/Battle/EnemyDialog/battle_enemy_dialog.tscn" id="11_enemy_dialog"]
 [ext_resource type="PackedScene" uid="uid://cfuldlohyjp4d" path="res://Scenes/Battle/Damage/battle_damage.tscn" id="12_damage"]
+[ext_resource type="PackedScene" uid="uid://7ruqciqix5r6" path="res://Scenes/Battle/Turns/BambooTurn/bamboo_turn.tscn" id="13_bwrd1"]
+[ext_resource type="AudioStream" uid="uid://8841exq323wk" path="res://Assets/Sounds/mus_cyan_battle1.mp3" id="14_ti0a2"]
 
-[node name="EncounterBamboo" type="Node2D" unique_id=857133322 node_paths=PackedStringArray("button", "player", "ui", "arena", "menu", "dialog", "enemy_dialog") groups=["Battle"]]
+[node name="EncounterBamboo" type="Node2D" unique_id=857133322 node_paths=PackedStringArray("enemies", "turns", "button", "player", "ui", "arena", "menu", "dialog", "enemy_dialog") groups=["Battle"]]
 script = ExtResource("1_encounter")
-display_name = "[speed=0.015]*[@]Bamboo[@]挡住了[@]去路！[speed=0.02]"
-turn_index = 1
+display_name = "[*]闻起来像竹子"
 can_flee = true
+enemies = [NodePath("Bamboo")]
+turns = [NodePath("BambooTurn")]
 button = NodePath("BattleButton")
 player = NodePath("BattlePlayerSoulRed")
 ui = NodePath("BattleUI")
@@ -32,6 +34,11 @@ position = Vector2(320, 240)
 
 [node name="Bamboo" parent="." unique_id=156226931 instance=ExtResource("2_enemy")]
 position = Vector2(320, 150)
+enemy_name = "竹小筒"
+enemy_maxhp = 70.0
+enemy_hp = 70.0
+can_spare = false
+enemy_action = Array[String](["查看", "夸夸", "摸头"])
 
 [node name="Sprite2D" type="Sprite2D" parent="Bamboo" unique_id=941142252]
 scale = Vector2(2, 2)
@@ -45,12 +52,11 @@ texture = ExtResource("3_bwrd1")
 position = Vector2(320, 320)
 
 [node name="BattlePlayerSoulRed" parent="." unique_id=131939643 instance=ExtResource("6_soul")]
+z_index = 99
 position = Vector2(48, 454)
 default_damage = 3.0
 hit_invincibility_frames = 36
 can_move = false
-
-[node name="BambooTurn" parent="." unique_id=1269655418 instance=ExtResource("7_turn")]
 
 [node name="BattleMenu" parent="." unique_id=340314053 instance=ExtResource("8_menu")]
 
@@ -64,6 +70,11 @@ visible = false
 position = Vector2(369, 101)
 
 [node name="BattleDamage" parent="." unique_id=1778832325 instance=ExtResource("12_damage")]
+
+[node name="BambooTurn" parent="." unique_id=1929723618 instance=ExtResource("13_bwrd1")]
+
+[node name="bgm" type="AudioStreamPlayer2D" parent="." unique_id=136736887]
+stream = ExtResource("14_ti0a2")
 
 [connection signal="dialog_finished" from="BattleDialog" to="." method="_on_battle_dialog_dialog_finished"]
 [connection signal="dialog_finished" from="BattleEnemyDialog" to="." method="_on_battle_enemy_dialog_dialog_finished"]

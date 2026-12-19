@@ -8,6 +8,6 @@ class_name BattleBullet extends Node2D
 
 
 # 弹幕显示精灵。
-@export var sprite : Sprite2D
+@export var sprite : Node2D
 # 伤害判定区域（hurtbox 继承 Area2D，见 hurt_box.gd）。
 @export var hb : hurtbox

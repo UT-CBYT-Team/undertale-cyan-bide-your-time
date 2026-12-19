@@ -19,6 +19,7 @@ func _init() -> void:
 	register_item(ItemXR)
 	# 示例遭遇战用的消耗品：使用后恢复 8 HP。
 	register_item(ItemStarCandy)
+	register_item(ItemMonsterCandy)
 
 
 # 实例化物品脚本并检查它是否是 BaseItem，然后以物品 ID 作为键存入 _db；检查失败返回 FAILED。
