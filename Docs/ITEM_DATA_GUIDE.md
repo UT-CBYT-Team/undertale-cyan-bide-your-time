@@ -6,49 +6,54 @@
 
 - **资料**回答“这是什么”：当前物品通过 `get_item_data()` 返回名称、ID、类别、装备数值、使用/查看/丢弃文本和 `effects`。这是当前物品对象提供资料的方式，不是一整张全游戏通用表。
 - **效果**回答“该机制如何变化”：当前基类 `_used(slot)` 读取 `effects` 并处理回复。`effects` 是一串 HP 回复数值，例如 `[5.0]` 或 `[15.0]`，不是任务、状态、物品奖励之类的通用指令表。
-- **使用入口**决定一次操作何时发生、由哪个槽位执行、结果展示给谁、怎么处理背包。当前世界面板和战斗菜单分别调用物品对象，并非所有入口都使用相同流程。
+- **使用入口**决定一次操作何时发生、由哪个槽位执行、结果展示给谁、怎么处理背包。当前世界面板、Bamboo 与 LUMI 的战斗 ITEM 入口采用同一规则：调用物品对象 → 展示对应文本 → 仅当对应文本非空时按对象引用从背包移除（`GameData.remove_inventory_item(item)`）。物品的 `_used/_info/_drop` 本身不再修改背包。
 
 ## 二、看看现在怎么登记和调用
 
-[怪物糖果](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemMonsterCandy.gd#L5-L24>)是已注册的实际样本。它在 `DATA` 里写 `"heal": 5.0` 和 `"effects": [5.0]`，并提供显示名、`item:monster_candy` ID 和 `get_item_data()`。它没有实现回血函数，使用 `_used()` 时进入[基类共享逻辑](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemBase.gd#L52-L63>)：
+[怪物糖果](<../Scripts/Items/ItemMonsterCandy.gd>)是已注册的实际样本。它在 `DATA` 里写 `"heal": 5.0` 和 `"effects": [5.0]`，并提供显示名、`item:monster_candy` ID 和 `get_item_data()`。它没有实现回血函数，使用 `_used()` 时进入[基类共享逻辑](<../Scripts/Items/ItemBase.gd>)：
 
 ```gdscript
-func _used(slot: int) -> void:
-	var effects = get_item_data().get("effects")
+func _used(_slot: int) -> void:
+	var data : Dictionary = get_item_data()
+	var effects = data.get("effects")
 	if effects == null:
 		return
-	var lines : Array[String] = used_text.duplicate()
+	var lines : Array[String] = _text_lines(used_text)
+	if lines.is_empty():
+		lines = _text_lines(data.get("used_text"))
 	for effect in effects:
 		if typeof(effect) not in [TYPE_INT, TYPE_FLOAT]:
 			continue
 		GameData.player_hp = clampf(
 			GameData.player_hp + maxf(0.0, float(effect)), 0.0, GameData.player_maxhp
 		)
+	if lines.is_empty():
+		lines = ["[*]你使用了" + str(_get_display_name()) + "。"]
 	used_text = lines
 ```
 
-这里的核心区别是：`5.0`、`15.0` 都经过同一段计算；`used_text` 表示这次操作要显示的文本；`GameData.player_hp` 才是实际变化的状态。`maxf(0.0, float(effect))` 限制了每条正回复，最终累计值由 `clampf` 限制在生命范围内。`effects` 缺失或为 `null` 时返回；数组里的非 `INT` / `FLOAT` 条目会被跳过。这些是当前实现的规则，未承诺物品次数、冷却、战斗阶段或其他消耗条件。
+这里的核心区别是：`5.0`、`15.0` 都经过同一段计算；`used_text` 表示这次操作要显示的文本（优先取成员，其次取 `get_item_data()` 里的 `used_text`，仍为空时使用通用文案）；`GameData.player_hp` 才是实际变化的状态。`maxf(0.0, float(effect))` 限制了每条正回复，最终累计值由 `clampf` 限制在生命范围内。`effects` 缺失或为 `null` 时直接返回；数组里的非 `INT` / `FLOAT` 条目会被跳过。`_used()` 不修改背包，是否消耗由入口根据 `used_text` 是否非空统一判断。
 
-[怪物糖果的登记](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemMonsterCandy.gd#L5-L24>)同时展示三种文本各自放在哪一格。**`heal` 是已存在的资料字段，但当前共享回血逻辑不读它。** 想用现有的通用逻辑，需要实际把回复数据写进 `effects`；只给新物品写 `heal` 不会让默认回血自动生效。文档里的物品是说明结构的例子，不是新加的物品。
+[怪物糖果的登记](<../Scripts/Items/ItemMonsterCandy.gd>)通过 `get_item_data()` 把 `DATA` 合并到 `BaseItem` 的基础资料上，因此同时具备 ID、类别、装备数值与三类文本。**`heal` 是已存在的资料字段，但当前共享回血逻辑不读它。** 想用现有的通用逻辑，需要实际把回复数据写进 `effects`；只给新物品写 `heal` 不会让默认回血自动生效。文档里的物品是说明结构的例子，不是新加的物品。
 
 ## 三、遇到不同情况，维护范围也不同
 
 | 变化 | 可以复用的部分 | 当前工程需要区分什么 |
 | --- | --- | --- |
 | 新的回复药，治疗量、显示名、使用和查看文案不同 | `_used()` 的数值循环与生命限制 | 登记物品、ID、文本及 `effects`。不要为回复量新增 `use_small`、`use_big` 之类的效果函数。 |
-| 同一种食物既能恢复又会移除或替换自己 | 生命计算规则 | 用什么消耗策略、结果如何写入背包，应与生命计算分开。当前不同入口会决定是否扣物品，切效果实现不能顺带改变背包规则，更不能两处都扣。 |
+| 同一种食物既能恢复又会移除或替换自己 | 生命计算规则 | 用什么消耗策略、结果如何写入背包，应与生命计算分开。当前统一由入口根据 `used_text` 是否非空决定消耗：`_used()` 只结算效果，入口按对象引用移除，切效果实现不能顺带改变背包规则，更不能两处都扣。 |
 | 受到效果后附加状态、让角色在真实操作时加速、一次操作发放另一件东西 | 未必能复用任何现有效果 | 这已经超出 HP 回复字段的范围。需要先确定新的行为怎么发生，再添加或复用对应能力；预先准备哪些资源、什么时候触发、操作失败怎么回滚，都应在那个行为的设计里写清。 |
 | 两件回血食物共用规则，但其中一件有不同冷却或限制 | 数值计算 | 不要塞进效果循环、按物品 ID 判断或复制整套回血方法。时机、次数、资源保留/消耗等可独立描述；若现有接口没有它们，就明确它们仍需新的规则。 |
 
-代码共用不代表物品失去区别。例如当前[星光糖](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemStarCandy.gd#L27-L34>)回血后写自己的两行文案并移除自己；[XR](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemXR.gd#L24-L44>)查看不清除，使用和丢弃各自写文案并移除；[派](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemPie.gd#L25-L32>)当前只更新文案并移除，并不实际恢复生命。复用之前先确认哪些是当前的行为，哪些只是某件物品的文案。
+代码共用不代表物品失去区别。例如当前[星光糖](<../Scripts/Items/ItemStarCandy.gd>)回血后写自己的两行文案；[XR](<../Scripts/Items/ItemXR.gd>)查看不清除，使用和丢弃各自写文案；[派](<../Scripts/Items/ItemPie.gd>)会恢复 99 HP 并写文案。它们都不再自行移除物品，由入口在文本非空时统一按对象引用移除。复用之前先确认哪些是当前的行为，哪些只是某件物品的文案。
 
 **不要在一段“通用回血”里按物品名判特例，也不要靠给物品文件换个名字消除重复代码。** 新机制可以另写实现，作用范围却应是一类行为，而非随物品数同比增长。按当前需求把资料和规则放在合适的边界即可，不必提前实现未来的系统。
 
 ## 四、当前工程里实际要接通什么
 
-1. **登记一个可创建、可存档的物品。** [ItemDB](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/ItemDataBase/item_db.gd#L15-L49>)保存原型、`new_instance(id)` 实例化；[GameData](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/GameData/game_data.gd#L64-L136>)按槽存 ID，读档再重建。保持原有稳定 ID、物品类型和创建方式，再对照同机制物品的物品资料位置，避免出现“表里有条目，菜单和存档却找不到”。当前仓库没有一份全物品通的 `ItemData.gd` 来替代这一步。
+1. **登记一个可创建、可存档的物品。** [ItemDB](<../AutoLoad/ItemDataBase/item_db.gd>)保存原型、`new_instance(id)` 实例化；[GameData](<../AutoLoad/GameData/game_data.gd>)按槽存 ID，读档再重建。保持原有稳定 ID、物品类型和创建方式，再对照同机制物品的物品资料位置，避免出现“表里有条目，菜单和存档却找不到”。当前仓库没有一份全物品通的 `ItemData.gd` 来替代这一步。
 2. **只在效果变化时动逻辑。** 普通回血通过 `effects` 和 `_used()` 接上，不重复增加回复代码；查看、丢弃仍是原有入口与钩子。当前 `effects` 的接口不是通用技能系统，把新玩法塞成这条列表里的字符串或其他值，不会让它自动生效。
-3. **跟着实际入口确认结算。** 世界面板调用 `_used()`，但不在此扣物品；Bamboo 的战斗入口在其 `item_dialog` 中扣槽，LUMI 的战斗入口目前不扣。背包用 `remove_at()` 补回空槽，后面的槽会左移，容量计数也改变；不能只有一个地方用了通用回血就认为所有入口已统一。**修复接入不一致应该由统一的流程负责，不能让每个效果自己扣物品，也不应每次使用都把全部物品弄成无条件消失。** 如果改成新的菜单或规则，要一并检查真正的玩家流程、对话和存读档。
+3. **跟着实际入口确认结算。** 世界面板、Bamboo 与 LUMI 的战斗入口都调用 `_used(slot)` 读取 `used_text`，文本非空时调用 `GameData.remove_inventory_item(item)` 按对象引用移除；`_drop()` 同理按 `drop_text` 是否非空处理。背包用 `remove_at()` 补回空槽，后面的槽会左移，容量计数也改变。**统一的流程负责扣物品，每个效果自己不扣，也不会把没有使用文本的物品（如未实现使用效果的装备）无条件消失。** 基类 `_info()` / `_drop()` 默认从 `get_item_data()` 读取文本，`_drop()` 没有资料文本时会生成通用丢弃文案。如果改成新的菜单或规则，要一并检查真正的玩家流程、对话和存读档。
 
 这些是当前实现的边界和后续接入时的检查点；已经有共享回血逻辑，不等于整个物品系统已完成集中化改造。
 

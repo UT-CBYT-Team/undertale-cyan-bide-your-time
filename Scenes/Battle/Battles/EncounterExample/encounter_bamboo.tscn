@@ -1,4 +1,4 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://bmpwf0n6q1j5u"]
 
 [ext_resource type="Script" uid="uid://c8vsi6j8jdsse" path="res://Scenes/Battle/Battles/EncounterExample/encounter_bamboo.gd" id="1_encounter"]
 [ext_resource type="PackedScene" uid="uid://smy5w7pyk8ch" path="res://Scenes/Battle/Enemy/battle_enemy.tscn" id="2_enemy"]

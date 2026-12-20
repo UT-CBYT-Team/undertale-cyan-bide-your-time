@@ -1,11 +1,13 @@
 # Bamboo 遭遇战：从空壳写到能通关
 
-这份手册接着你现在的 `EncounterBamboo` 空壳写。按顺序改完，你会得到一个能实际打完的 Bamboo 遭遇战，包括：
+> 说明：本手册最初以 `EncounterBamboo` 空壳为起点编写；当前仓库里的遭遇战已经实现完毕。下面的文件路径、场景数值、伤害/吞槽契约与阶段说明已按当前代码同步，早期教学步骤中的个别示例（如行动台词）仅作写作思路参考，实际行为以 `Scenes/Battle/Battles/EncounterBamboo/encounter_bamboo.gd` 与相关脚本为准。
+
+这份手册带你了解一个能实际打完的 Bamboo 遭遇战，包括：
 
 - FIGHT：斩击、命中/MISS、原版字图伤害数字、击杀。
-- ACT：“查看”“交流”两个行动，行动有台词和效果。
+- ACT：“查看”“夸夸”“摸头”三个行动，行动有台词和效果。
 - ITEM：读取 `GameData.player_inventory`，用当前物品的 `_used()` 等钩子执行操作。普通回血通过资料中的 `effects` 复用基类逻辑，效果不按物品名分支（见第 4 步）。
-- MERCY：交流两次后 Spare 变黄，可以饶恕；FLEE 可以逃跑。
+- MERCY：选择“夸夸”后 Spare 变黄，可以饶恕；FLEE 可以逃跑。
 - 敌人回合：Bamboo 说一句台词，然后从上方落下竹叶弹幕；玩家 HP 归零会进入死亡对话。
 - 打完回到大地图，经验、金币、HP、消耗掉的物品保留在 `GameData` 中。
 
@@ -13,7 +15,7 @@
 >
 > 这不是“只能改数”的模板：以后要加第二套弹幕、第三个行动、特殊饶恕条件，直接在这些脚本里加分支、加变量或新建一个回合脚本即可。
 >
-> 物品部分另见第 4 步：资料和规则分开登记，已有的共享 `_used()` 可以处理数据中列出的回复量。但世界面板与各遭遇战当前的扣槽流程不同，接入新物品时要核对实际入口；本步不要求另建一个 `ItemData.gd`。
+> 物品部分另见第 4 步：资料和规则分开登记，已有的共享 `_used()` 可以处理数据中列出的回复量。世界面板与各遭遇战现在统一由入口在产生文本后按对象引用扣槽；接入新物品时仍要核对实际入口，本步不要求另建一个 `ItemData.gd`。
 
 ---
 
@@ -27,14 +29,15 @@ Scenes/Battle/Battles/EncounterBamboo/
 └── encounter_bamboo.tscn
 ```
 
-本手册还会让你新建这四个文件，全部放在同一个文件夹：
+竹叶弹幕与回合脚本分别位于独立的 `Turns` / `Bullets` 子目录（当前仓库的实际路径）：
 
 ```text
-Scenes/Battle/Battles/EncounterBamboo/
-├── bamboo_bullet.gd      # 竹叶弹幕：移动、旋转、寿命、伤害
-├── bamboo_bullet.tscn    # 弹幕场景（Sprite2D + HurtBox）
+Scenes/Battle/Turns/BambooTurn/
 ├── bamboo_turn.gd        # 敌人回合：气泡台词 + 定时生成弹幕
 └── bamboo_turn.tscn      # 回合场景，只挂 bamboo_turn.gd
+Scenes/Battle/Bullets/BambooBullet/
+├── bamboo_bullet.gd      # 竹叶弹幕：移动、旋转、寿命、伤害
+└── bamboo_bullet.tscn    # 弹幕场景（AnimatedSprite2D + HurtBox）
 ```
 
 美术方面**不需要现在生成占位图**。除了 Bamboo 敌人图你已经有之外，背景和子弹图没有也能先把逻辑跑通；需要的路径见最后一节。
@@ -58,8 +61,8 @@ Scenes/Battle/Battles/EncounterBamboo/
 
 选中场景根节点，设置以下已有导出属性：
 
-- **`display_name`**：开场白。可以先用默认的 `Bamboo 挡住了去路！`。
-- **`turn_index`**：改成 `0`。当前场景里是 `1`；你现在只有一个回合节点时，列表索引 `1` 会越界，不改的话进入敌人阶段会直接报错。
+- **`display_name`**：开场白。场景默认是 `[*]闻起来像竹子`，`encounter_bamboo.gd` 会在 `_ready()` 中同步设置为最终文本 `[*]竹子的清香在空气中进发`。
+- **`turn_index`**：保持 `0`（场景默认值为 `0`）；只有一个回合节点时列表索引越界会报错。
 - **`can_flee`**：勾上。MERCY 里才会显示 FLEE。
 - **`enemies`**：展开数组，size 设为 `1`，把子节点 `Bamboo` 拖进去。
 - **`turns`**：展开数组，size 设为 `1`，把子节点 `BambooTurn` 拖进去。
@@ -69,11 +72,11 @@ Scenes/Battle/Battles/EncounterBamboo/
 
 选中 `EncounterBamboo` 下面的子节点 `Bamboo`（它是 `battle_enemy.tscn` 的实例，本地节点名被改成了 `Bamboo`），在检查器里设置：
 
-- **`enemy_name`**：`Bamboo`
-- **`enemy_maxhp`**：`100`
-- **`enemy_hp`**：`100`
+- **`enemy_name`**：`竹小筒`
+- **`enemy_maxhp`**：`70`
+- **`enemy_hp`**：`70`
 - **`can_spare`**：取消勾选，开始时不能饶恕
-- **`enemy_action`**：展开数组，size 设为 `2`，两项分别填 `查看`、`交流`
+- **`enemy_action`**：展开数组，size 设为 `3`，三项分别填 `查看`、`夸夸`、`摸头`
 
 子节点 `Bamboo/Sprite2D` 已经有 `bamboo_idle.png` 贴图，不用再挂。`Sprite2D` 不是数据节点；敌人的名字、HP、行动和饶恕开关都在父节点 `Bamboo` 上。
 
@@ -95,8 +98,9 @@ func _ready() -> void:
 保留原有 `extends Battle`。在现有 `@onready` 和空壳函数之前补上这些常量、节点引用和运行时变量。不要重复声明基类已有的 `enemies`、`turns`、`can_flee`、`enemy_dialog` 等 `@export`。
 
 ```gdscript
-const RETURN_SCENE_PATH : String = "res://Scenes/Rooms/RoomTest1/room_test_1.tscn"
 const TITLE_SCENE_PATH : String = "res://Scenes/Menu/menu.tscn"
+@export_file("*.tscn") var return_scene_path : String = \
+	"res://Scenes/Rooms/RoomTest1/room_test_1.tscn"
 
 # 伤害数字和 MISS 文字显示在敌人上方的位置。
 const DAMAGE_POPUP_OFFSET : Vector2 = Vector2(0.0, -18.0)
@@ -116,8 +120,6 @@ const VICTORY_GOLD : int = 15
 var _after_player_dialog : Callable = Callable()
 # FIGHT：damage_popup() 算好伤害，after_dealing_damage() 再扣血。
 var _pending_damage : int = 0
-# ACT：“交流”的次数，用来开启 Spare。
-var _talk_count : int = 0
 # 防止战斗结束后再被输入或回合脚本重复触发结局。
 var _battle_over : bool = false
 # 防止胜利奖励重复发放。
@@ -128,11 +130,11 @@ var _reward_given : bool = false
 
 注意三点：
 
-- `Bamboo` 子节点上的 `can_spare` 必须在检查器里取消勾选。通用 `BattleEnemy` 的默认值是 `true`；不关掉的话，战斗一开始 Spare 就会变黄。
+- `BattleEnemy` 基类默认值已经是中性值（空名、HP 0、`can_spare = false`、空行动数组）；场景实例仍需显式填写自己的数值。
+- `Bamboo` 子节点上的 `can_spare` 保持取消勾选。LUMI 的 `lumi_enemy.tscn` 也显式设置 `can_spare = false`，需通过 ACT 的 Sing/Reason 开启饶恕。
 - `Bamboo` 子节点上的 `enemy_maxhp` 和 `enemy_hp` 都要填。底部 HP 条和 Check 里的 `/ 最大值` 都读它们；只要一个，HP 条或 Check 就会显示 0。
-- 当前 `Scenes/Battle/Enemy/battle_enemy.gd` 的脚本默认值填的是 Bamboo。场景实例的检查器值会覆盖脚本默认值；全部写完时建议把基类脚本默认值改回中性值（名字留空、HP 0、`can_spare = false`、`enemy_action = []`），否则以后新建的敌人不配置也会自称 Bamboo。LUMI 使用自己的 `LumiEnemy` 场景，不受影响。
 
-现在先不要点 ACT 或 FIGHT。`BambooTurn` 还是空壳，进入敌人回合会卡住。把后面的回合脚本也写完再统一试玩。
+当前仓库中的 `BambooTurn` 与 `BambooBullet` 已实现完整波次弹幕；修改后可直接运行 `encounter_bamboo.tscn` 统一试玩。
 
 ---
 
@@ -165,7 +167,7 @@ func damage_popup() -> void:
 		return
 
 	# get_attack_accuracy() 是菜单根据判定条算出的倍率；原版伤害显示使用像素字图集。
-	var accuracy : float = clampf(get_attack_accuracy(), 0.0, 2.0)
+	var accuracy : float = clampf(get_attack_accuracy(), 0.0, 1.0)
 	var base_damage : float = GameData.player_at + GameData.get_weapon_atk()
 	_pending_damage = maxi(1, int(round(base_damage * accuracy)))
 
@@ -242,35 +244,15 @@ func enemy_action_dialog(_slot) -> void:
 	match action:
 		"查看":
 			lines = [
-				"[*]Bamboo  HP %d/%d  ATK 0  DEF 0" % [
-					int(enemy.enemy_hp), int(enemy.enemy_maxhp)
-				],
-				"[*]一株会自己摇叶子的竹子。\n[align]它好像想听你说话。",
-				"[*]在 ACT 里选择“交流”，\n[align]也许能让它放下戒心。",
+				"[*]小竹筒，hp70，7攻击，2防御。\n[*]似乎对长高很有执念。"
 			]
 
-		"交流":
-			_talk_count += 1
+		"摸头":
+			lines = ["[*]你摸了摸他的头，他看起来很不开心。"]
 
-			if enemy.can_spare:
-				lines = [
-					"[*]你又和 Bamboo 说了几句话。",
-					"[*]它安静地听着。\n[align]Spare 仍然是黄色。",
-				]
-			elif _talk_count >= 2:
-				# 【可饶恕条件】交流两次后打开 Spare，并立刻刷新 MERCY 标签颜色。
-				enemy.can_spare = true
-				_refresh_mercy_label()
-				lines = [
-					"[*]你轻声和 Bamboo 说话。",
-					"[*]竹叶慢慢舒展开来。\n[align]它不再戒备了。",
-					"[*]MERCY 里的 Spare\n[align]现在变成了黄色。",
-				]
-			else:
-				lines = [
-					"[*]你轻声和 Bamboo 说话。",
-					"[*]它的叶子晃了晃，\n[align]好像在认真听。",
-				]
+		"夸夸":
+			enemy.can_spare = true
+			lines = ["[*]你夸它会长的很高，它看起来很高兴"]
 
 		_:
 			lines = ["[*]什么也没有发生。"]
@@ -300,15 +282,15 @@ func _refresh_mercy_label() -> void:
 
 ## 第 4 步：写 ITEM
 
-菜单会把选中的物品显示名传给 `item_dialog(_slot)`。
+菜单会把选中的 `BaseItem` 对象传给 `item_dialog(_slot)`（同时兼容以显示名查找的旧调用方式）。
 
-**物品登记自己的数值和文案，效果逻辑交给公共方法。** 当前[怪物糖果](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemMonsterCandy.gd#L5-L24>)就是一例：物品资料声明 `"effects": [5.0]`，`_used()` 沿用[基类](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemBase.gd#L38-L63>)的通用回血逻辑，没有另写“给玩家加 5 HP、封顶”的函数。不同的回血量只需不同的数值，不因物品名或回血量新增效果分支。原理见 [Item：把物品资料和效果逻辑分开](ITEM_DATA_GUIDE.md)。
+**物品登记自己的数值和文案，效果逻辑交给公共方法。** 当前[怪物糖果](<../Scripts/Items/ItemMonsterCandy.gd>)就是一例：物品资料声明 `"effects": [5.0]`，`_used()` 沿用[基类](<../Scripts/Items/ItemBase.gd>)的通用回血逻辑，没有另写“给玩家加 5 HP、封顶”的函数。不同的回血量只需不同的数值，不因物品名或回血量新增效果分支。原理见 [Item：把物品资料和效果逻辑分开](ITEM_DATA_GUIDE.md)。
 
 ### 4-1. 当前已有：数据加通用回血
 
-[物品基类](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemBase.gd#L38-L63>)通过 `get_item_data()` 取得当前物品的资料；`_used(slot)` 读取其中的 `effects`，逐个把数值加到 `GameData.player_hp`，并把结果限制在 `0.0` 至 `GameData.player_maxhp`。只遍历 `INT` / `FLOAT`，非数字条目跳过。**这个字段目前只表达 HP 回复，不会施加负面数值，也不会发放物品或触发跨回合效果。** `effects` 缺失或为 `null` 时直接返回；有数组但全为非数字条目时，也不会回血。
+[物品基类](<../Scripts/Items/ItemBase.gd>)通过 `get_item_data()` 取得当前物品的资料；`_used(slot)` 读取其中的 `effects`，逐个把数值加到 `GameData.player_hp`，并把结果限制在 `0.0` 至 `GameData.player_maxhp`。只遍历 `INT` / `FLOAT`，非数字条目跳过。**这个字段目前只表达 HP 回复，不会施加负面数值，也不会发放物品或触发跨回合效果。** `effects` 缺失或为 `null` 时直接返回；有数组但全为非数字条目时，也不会回血。
 
-[怪物糖果](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemMonsterCandy.gd#L5-L24>)的 `DATA` 是给使用、查看、丢弃分角色的资料示例。`heal` 是物品资料里的回复量，**共享 `_used()` 实际读的是 `effects`**；用它新增同机制回血物品时，按下面的结构登记，别只填 `heal`：
+[怪物糖果](<../Scripts/Items/ItemMonsterCandy.gd>)的 `DATA` 是给使用、查看、丢弃分角色的资料示例。`heal` 是物品资料里的回复量，**共享 `_used()` 实际读的是 `effects`**；用它新增同机制回血物品时，按下面的结构登记，别只填 `heal`：
 
 ```gdscript
 # 资料示意：新建一个“小型回复药”时需要的登记结构。
@@ -322,7 +304,7 @@ var DATA := {
 }
 ```
 
-这些键在 `DATA` 中说明单位和文案，来自同一个物品的使用资料。要让一份新物品能在当前工程中被创建和读档，它仍需在基类体系下提供稳定的 `_get_id()` 等资料入口，并在 [ItemDB 的注册位置](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/ItemDataBase/item_db.gd#L15-L49>)接入；当前已有的注册原型和 `new_instance()` 都要保留。这不是只往一张现成表加一行就能生成物品：工程里没有统管的 `ItemData.gd` 数据表。仅有一个不同回复量的普通回血物品，不必增加回血函数，也不该把它的处理复制到 ITEM 分支里。
+这些键在 `DATA` 中说明单位和文案，来自同一个物品的使用资料。要让一份新物品能在当前工程中被创建和读档，它仍需在基类体系下提供稳定的 `_get_id()` 等资料入口，并在 [ItemDB 的注册位置](<../AutoLoad/ItemDataBase/item_db.gd>)接入；当前已有的注册原型和 `new_instance()` 都要保留。这不是只往一张现成表加一行就能生成物品：工程里没有统管的 `ItemData.gd` 数据表。仅有一个不同回复量的普通回血物品，不必增加回血函数，也不该把它的处理复制到 ITEM 分支里。
 
 ### 4-2. 使用由谁结算：不要让同一个效果接两次
 
@@ -330,17 +312,17 @@ var DATA := {
 
 | 入口 | 实际做法 |
 | --- | --- |
-| [世界物品面板](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/OverworldUIManager/item_panel.gd#L103-L114>) | 选中槽里的对象，调用 `item._used(item_select)` 后读取文本。通用回血执行了，但此面板本身不扣物品。 |
-| [Bamboo 的 ITEM](</D:/Desktop/game/undertale-cyan-bide-your-time/Scenes/Battle/Battles/EncounterBamboo/encounter_bamboo.gd#L181-L209>) | 调用 `_used(item_index)` 后，在 `item_dialog` 中**无条件**扣一次；是否回满、行动是否允许在这里都不是扣之前的条件。 |
-| [LUMI 的 ITEM](</D:/Desktop/game/undertale-cyan-bide-your-time/Scenes/Battle/Battles/EncounterLumi/encounter_lumi.gd#L185-L207>) | 找到物品、调用 `_used(item_index)` 并读取文案，不在这里扣物品。 |
+| [世界物品面板](<../AutoLoad/OverworldUIManager/item_panel.gd>) | 调用 `item._used/_info/_drop` 后读取对应文本；USE/DROP 且文本非空时调用 `GameData.remove_inventory_item(item)` 按对象引用移除。 |
+| [Bamboo 的 ITEM](<../Scenes/Battle/Battles/EncounterBamboo/encounter_bamboo.gd>) | 调用 `_used(item_index)` 后读取 `used_text`，非空时按对象引用移除；`_used()` 不再自行扣槽。 |
+| [LUMI 的 ITEM](<../Scenes/Battle/Battles/EncounterLumi/encounter_lumi.gd>) | 与 Bamboo 相同：调用 `_used(item_index)`，读取文本，文本非空时按对象引用移除。 |
 
-因此，把存量食物统一交给 `_used()` 会增加实际回血，但不会自动让所有菜单都扣物品。不要把扣物品加到公共回血中，也不要在调用 `_used()` 的战斗分支里再减一次 HP。新回血条目在不同入口的行为差异，应单独确认并测试。基类的 `_info()`、`_drop()` 仍是空钩子，自行处理查看和丢弃的旧物品保留各自已有的行为。
+三个入口规则一致：`_used()` 只结算效果并填充 `used_text`；入口根据 `used_text` 是否非空决定是否消耗，并统一按对象引用移除，避免双扣或槽位左移后误删。`_info()` / `_drop()` 的默认实现会从 `get_item_data()` 读取文本，`_drop()` 没有资料文本时生成通用丢弃文案。
 
 ### 4-3. 接入前要核对的范围
 
-- **扣物品会移动槽位。** [背包移除](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/GameData/game_data.gd#L254-L258>)用 `remove_at()` 后补回空槽，后续物品左移，容量计数也变化。[Bamboo](</D:/Desktop/game/undertale-cyan-bide-your-time/Scenes/Battle/Battles/EncounterBamboo/encounter_bamboo.gd#L201-L207>)会更新自己的试用物品槽，别漏掉这种后续引用，也不要把显示名当槽位编号。
-- **显示名只用于当前选物的匹配。** [战斗菜单](</D:/Desktop/game/undertale-cyan-bide-your-time/Scenes/Battle/Menu/battle_menu_info.gd#L271-L320>)目前根据背包里的物品对象填充选项；[存档](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/GameData/game_data.gd#L64-L136>)按槽保存 `_get_id()` 的字符串，读档用 [ItemDB](</D:/Desktop/game/undertale-cyan-bide-your-time/AutoLoad/ItemDataBase/item_db.gd#L25-L49>)重建对象。ID 用来识别和恢复物品，不能拿它当新效果的选择条件。
-- **已有回血入口不等于全体迁移。** [星光糖](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemStarCandy.gd#L27-L49>)自己回血 8、写文案并扣槽；[派](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemPie.gd#L25-L45>)的使用只改文案和扣槽，说明文字写回复 99 并不表示已回血；[XR](</D:/Desktop/game/undertale-cyan-bide-your-time/Scripts/Items/ItemXR.gd#L24-L44>)的使用、丢弃各自扣槽，没有回血。不要仅凭这些旧物品的名字或文案改写它们的实际行为。
+- **扣物品会移动槽位。** [背包移除](<../AutoLoad/GameData/game_data.gd>)用 `remove_at()` 后补回空槽，后续物品左移，容量计数重新计算。入口通过 `remove_inventory_item(item)` 按对象引用移除，不依赖移除后的槽位编号；Bamboo 仍会更新自己的试用物品引用。
+- **物品身份按对象引用传递。** [战斗菜单](<../Scenes/Battle/Menu/battle_menu_info.gd>)根据背包里的物品对象填充选项，确认时把选中的 `BaseItem` 直接传给 `item_dialog()`，入口按对象引用查找槽位并移除，同名物品不会误操作第一件；[存档](<../AutoLoad/GameData/game_data.gd>)按槽保存 `_get_id()` 的字符串，读档用 [ItemDB](<../AutoLoad/ItemDataBase/item_db.gd>)重建并压缩到连续槽位。ID 用来识别和恢复物品，不能拿它当新效果的选择条件。
+- **已有回血入口不等于全体迁移。** [星光糖](<../Scripts/Items/ItemStarCandy.gd>)回血 8 并写文案；[派](<../Scripts/Items/ItemPie.gd>)回复 99 HP 并写文案；[XR](<../Scripts/Items/ItemXR.gd>)的使用无回血。它们都不再自行移除物品，而是由入口按 `used_text` 是否非空统一移除。
 - **共享的只有能共享的规则。** 回血以外的消耗、内容物奖励、状态能力、次数限制或取消消耗，目前没有统一的声明式结算系统；不要把 `effects` 写成另一套“任意效果表”。以后确实需要新的机制，再另做有明确参数和边界的公共逻辑；不必因为有了新物品就复制旧函数，也不必为了消除一个分支提前引入整套框架。
 
 **新回血物品的最少验证：** 已受伤时确切的回复量、不超过最大 HP、满血使用后的背包结果、没有 `effects` 或 `effects` 为 `null` 时不套用回血；在新物品所在的菜单里确认扣数、槽位移动和对话。本节的例子描述扩展位置，不是已经接入的测试物品。
@@ -384,7 +366,7 @@ func after_choosing_flee() -> void:
 
 补充说明：
 
-- 本手册的饶恕条件是“交流两次”。条件只在 ACT 里设置 `enemy.can_spare = true`；MERCY 只负责检查。你也可以改成“HP 降到一半以下时交流才成功”（例如在 `after_dealing_damage` 里或 “交流” 分支里加 `enemy.enemy_hp <= enemy.enemy_maxhp * 0.5`）。
+- 本场饶恕条件是选择“夸夸”后设置 `enemy.can_spare = true`；MERCY 只负责检查。LUMI 则用 ACT 的 `Sing` 两次或 `Reason`（HP≤50%）开启饶恕。
 - `BattleMenu.load_mercy()` 会遍历所有敌人的 `can_spare`；只要有一个为 true，Spare 就变黄。因此单敌人场景直接看 `enemy.can_spare` 即可。
 - 如果 `can_flee` 为 false，MERCY 面板不会显示 FLEE；此时 `after_choosing_flee()` 不会被调用。本场第 1 步已设为 true。
 - 饶恕失败会正常进入敌人回合，不是空操作。
@@ -454,8 +436,11 @@ func _clear_all_bullets() -> void:
 
 
 func _return_to_overworld() -> void:
-	# 如果你把战斗放到别的房间，记得改 RETURN_SCENE_PATH。
-	SceneManager.goto_scene_path(RETURN_SCENE_PATH)
+	# return_scene_path 是导出属性，默认 RoomTest1；放到别的房间时在检查器里修改。
+	var path : String = return_scene_path
+	if path.is_empty():
+		path = "res://Scenes/Rooms/RoomTest1/room_test_1.tscn"
+	SceneManager.goto_scene_path(path)
 
 
 func _leave_after_death() -> void:
@@ -488,21 +473,21 @@ func _begin_enemy_phase() -> void:
 - 战斗结束后会把 `GameData.player_exp`、`player_gold`、`player_hp` 和背包物品的变化实实在在写回全局数据；没有额外的“传回大地图”步骤。
 - 自动存档不是本手册的一部分。要让结果进存档，回大地图后让玩家在存档点调用 `GameData.save_file()`。
 - 如果你想修改奖励或用固定伤害，改 `VICTORY_EXP`、`VICTORY_GOLD` 和 `damage_popup()` 即可。
-- 返回的目标由 `RETURN_SCENE_PATH` 决定，目前是 `RoomTest1`。换成你自己的房间时，同时修改第 8 步的触发器。
+- 返回的目标由导出属性 `return_scene_path` 决定，默认是 `RoomTest1`。换成你自己的房间时，同时修改第 8 步的触发器与这个导出属性。
 
 ---
 
 ## 第 7 步：写敌人回合和竹叶弹幕
 
-这是 `BambooTurn` 目前为空壳的部分。先做弹幕场景，再做回合场景。
+当前仓库中的 `BambooTurn` 已实现完整波次弹幕；以下步骤说明其构成，代码与仓库现状保持一致。
 
 ### 7-1. 新建 bamboo_bullet.gd
 
-在 `Scenes/Battle/Battles/EncounterBamboo/` 新建脚本 `bamboo_bullet.gd`：
+在 `Scenes/Battle/Bullets/BambooBullet/` 新建脚本 `bamboo_bullet.gd`：
 
 ```gdscript
 # ============================================================================
-# 文件：Scenes/Battle/Battles/EncounterBamboo/bamboo_bullet.gd
+# 文件：Scenes/Battle/Bullets/BambooBullet/bamboo_bullet.gd
 # 作用：Bamboo 的竹叶弹幕。继承 BattleBullet，直线下落、旋转、过期自毁。
 # 伤害通过父类 BattleBullet 的 hb.color 传给玩家灵魂的 on_hit。
 # ============================================================================
@@ -514,11 +499,12 @@ var age : float = 0.0
 var max_lifetime : float = 8.0
 var spin_speed : float = 70.0
 
-
 func _ready() -> void:
-	# 防止忘记调用 setup() 时出现 0 伤害。
+	# 防止忘记调用 setup() 时出现 0 伤害（0 会被红魂当作默认伤害 3）。
 	if is_instance_valid(hb):
 		hb.color = 4
+	if is_instance_valid(sprite) and sprite is AnimatedSprite2D:
+		(sprite as AnimatedSprite2D).play(&"attack")
 
 
 # 回合脚本调用：设置速度、伤害、寿命、颜色。
@@ -532,12 +518,13 @@ func setup(new_velocity : Vector2, damage : int = 4, lifetime : float = 8.0, \
 		sprite.modulate = tint
 
 
+# 直线移动；旋转、累计存活时间，出界或超过寿命时销毁自己。
 func _process(delta : float) -> void:
 	global_position += velocity * delta
 	rotation += deg_to_rad(spin_speed) * delta
 	age += delta
 	if age >= max_lifetime or global_position.x < -80.0 or global_position.x > 720.0 \
-			or global_position.y < -80.0 or global_position.y > 560.0:
+		or global_position.y < -80.0 or global_position.y > 560.0 :
 		queue_free()
 ```
 
@@ -546,24 +533,24 @@ func _process(delta : float) -> void:
 最快且不容易漏导出引用的做法是复制现有的 LUMI 弹幕场景：
 
 1. 在文件系统面板找到 `Scenes/Battle/Bullets/LumiBullet/lumi_bullet.tscn`。
-2. 右键 → Duplicate（复制），把新场景保存为 `Scenes/Battle/Battles/EncounterBamboo/bamboo_bullet.tscn`。
+2. 右键 → Duplicate（复制），把新场景保存为 `Scenes/Battle/Bullets/BambooBullet/bamboo_bullet.tscn`。
 3. 打开新场景，选中根节点 `BambooBullet`。如果根节点还叫 `LumiBullet`，改名。
 4. 在检查器的 Script 属性中，把脚本换成刚建好的 `bamboo_bullet.gd`。
 5. 保存。
 
-场景结构应保持这样（从 LUMI 复制后本来就有）：
+当前仓库中的场景结构（按动画帧更新判定框高度）：
 
 ```text
-BambooBullet (Node2D，脚本 bamboo_bullet.gd，sprite=NodePath("Sprite2D")，hb=NodePath("HurtBox"))
-├── Sprite2D（子弹贴图）
+BambooBullet (Node2D，脚本 bamboo_bullet.gd，sprite=NodePath("AnimatedSprite2D")，hb=NodePath("HurtBox"))
+├── AnimatedSprite2D（bamboo_attack.png 图集，18 帧 attack 动画）
 └── HurtBox (Area2D，collision_layer=4，collision_mask=4，脚本 hurt_box.gd)
-    └── CollisionShape2D（CircleShape2D，radius=5）
+    └── CollisionShape2D（RectangleShape2D，resource_local_to_scene=true，按帧调整高度）
 ```
 
 两个关键点：
 
 - 不要把根节点的 `sprite`、`hb` 导出 NodePath 清掉；`BambooBullet` 的父类 `BattleBullet` 会用它们。
-- **不要改 `HurtBox` 的碰撞层/遮罩和 `hurt_box.gd`。** 玩家灵魂用它判断接触；子弹的 `hb.color` 会作为伤害值传给红魂的 `on_hit()`。复制来的 `lumi_star.png` 可以先不换；`setup()` 会把贴图染成竹绿色。以后拿到竹叶图，再把 `Sprite2D` 的 Texture 换掉。
+- `hurt_box.gd` 只对“父节点有 AnimatedSprite2D 且形状为 RectangleShape2D”的弹幕按帧调整高度；LumiBullet 的 CircleShape2D + Sprite2D 保持固定形状。`RectangleShape2D` 必须设置 `resource_local_to_scene = true`，否则多个子弹实例会共享同一形状并互相覆盖判定高度。
 
 ### 7-3. 新建 bamboo_turn.gd
 
@@ -571,15 +558,18 @@ BambooBullet (Node2D，脚本 bamboo_bullet.gd，sprite=NodePath("Sprite2D")，h
 
 ```gdscript
 # ============================================================================
-# 文件：Scenes/Battle/Battles/EncounterBamboo/bamboo_turn.gd
+# 文件：Scenes/Battle/Turns/BambooTurn/bamboo_turn.gd
 # 作用：Bamboo 的敌人回合。先显示气泡台词，再定时从上方落下竹叶弹幕。
 # 本场只有一个回合，因此自己重写 end_turn()：循环 turn_index，不 queue_free。
 # ============================================================================
 class_name BambooTurn
 extends BattleTurn
 
+@onready var battle_arena: BattleArena = $"../BattleArena"
+@onready var encounter_bamboo: Battle = $".."
+
 const BULLET_SCENE : PackedScene = preload(\
-	"res://Scenes/Battle/Battles/EncounterBamboo/bamboo_bullet.tscn")
+	"res://Scenes/Battle/Bullets/BambooBullet/bamboo_bullet.tscn")
 const FIRST_WAVE_DELAY : float = 0.2
 const WAVE_INTERVAL : float = 0.45
 const WAVE_COUNT : int = 6
@@ -588,6 +578,10 @@ const BULLET_SPEED : float = 145.0
 const BULLET_DAMAGE : int = 4
 const BULLET_LIFETIME : float = 8.0
 const BULLET_TINT : Color = Color(0.72, 1.0, 0.62)
+# 敌人回合竞技场的固定目标半宽/半高（与 turn_start 的缩放 Tween 目标一致），以及竹叶贴图/判定底部相对根节点的偏移。
+const TURN_HALF_WIDTH : float = 65.0
+const TURN_HALF_HEIGHT : float = 87.0
+const BULLET_BOTTOM_OFFSET : float = 87.0
 
 var _battle = null
 var _soul : BattlePlayerSoul = null
@@ -604,6 +598,8 @@ func _get_battle():
 		return null
 	return battles[0]
 
+var lines : String
+var counter := 0   #计数说哪句台词
 
 # 敌人气泡阶段：由 BattleMenu 调一次。
 func turn_dialog() -> void:
@@ -611,18 +607,42 @@ func turn_dialog() -> void:
 	if battle == null:
 		return
 	var enemy_dialog = battle.enemy_dialog
+	if !is_instance_valid(enemy_dialog):
+		return
 	enemy_dialog.wide_dir = 0
-	enemy_dialog.dialog_add("[speed=0.015]* Bamboo 晃了晃，\n沙沙声落了下来。")
+
+	var current_action : String = encounter_bamboo.action
+	encounter_bamboo.action = ""
+	match current_action:
+		"查看":
+			if randf() <= 0.3:
+				lines = "[*]你为什么长这么高?"
+			elif randf() <= 0.5: lines = "[*]沙沙"
+			else: lines = "[*]竹...竹子"
+
+		"摸头":
+			lines = "[*]被摸头就长不高了..."
+
+		"夸夸":
+			if randf() <= 0.5: lines = "[*]唔..."
+			else: lines = "[*]嘿嘿..."
+
+		_:
+			if randf() <= 0.5:
+				lines = "[*]要断掉了..."
+			else: lines = "[*]本来就没长多少节..."
+	enemy_dialog.dialog_add(lines)
 	enemy_dialog.dialog_start()
 
-
-# EnemyTurn 开始时调一次。
+# EnemyTurn 开始时调一次：重置计时/波次并收集竞技场与灵魂引用。
 func turn_start() -> void:
 	_battle = _get_battle()
 	_elapsed = 0.0
 	_next_wave_time = FIRST_WAVE_DELAY
 	_waves_fired = 0
 	_ending = false
+	_soul = null
+	_arena = null
 
 	var souls : Array = get_tree().get_nodes_in_group("BattlePlayerSoul")
 	if !souls.is_empty():
@@ -633,8 +653,15 @@ func turn_start() -> void:
 
 	_clear_bullets()
 
+	# 敌人回合把竞技场收窄，给弹幕留出躲避空间。
+	var tween = get_tree().create_tween()
+	tween.tween_property(battle_arena, "right", TURN_HALF_WIDTH, 0.5)
+	tween.parallel().tween_property(battle_arena, "left", TURN_HALF_WIDTH, 0.5)
+	tween.parallel().tween_property(battle_arena, "up", TURN_HALF_HEIGHT, 0.5)
+	tween.parallel().tween_property(battle_arena, "down", TURN_HALF_HEIGHT, 0.5)
 
-# EnemyTurn 期间每帧调用。
+
+# EnemyTurn 期间每帧调用：死亡检测、按间隔生成波次、到时结束回合。
 func turn_process(delta : float) -> void:
 	if _ending or _battle == null or _soul == null or _arena == null:
 		return
@@ -670,23 +697,28 @@ func end_turn(state : String = "Button") -> void:
 	BattleData.set_button_state(state)
 
 
+# 生成一波竹叶：在竞技场顶部五列里随机留一列空位，其余四列各落一颗。
 func _spawn_wave() -> void:
+	if _arena == null:
+		return
 	var center : Vector2 = _arena.global_position
-	var spacing : float = (_arena.left + _arena.right) / 5.0
-	# 五列里随机留一列空位，玩家可以从缺口穿过去。
+	var spacing : float = (TURN_HALF_WIDTH * 2.0) / 5.0
 	var gap_slot : int = randi_range(0, 4)
-
 	for i : int in 5:
 		if i == gap_slot:
 			continue
-		var x : float = center.x - _arena.left + spacing * (float(i) + 0.5) \
+		var x : float = center.x - TURN_HALF_WIDTH + spacing * (float(i) + 0.5) \
 			+ randf_range(-8.0, 8.0)
-		var start := Vector2(x, center.y - _arena.up - 18.0 - randf_range(0.0, 8.0))
-		var velocity := Vector2(randf_range(-10.0, 10.0), \
+		# 竹叶命中框位于根节点本地 y=0..BULLET_BOTTOM_OFFSET，根节点需上移该偏移量才能从竞技场顶边上方落入。
+		var start_y : float = center.y - TURN_HALF_HEIGHT - 18.0 - BULLET_BOTTOM_OFFSET \
+			- randf_range(0.0, 8.0)
+		var start : Vector2 = Vector2(x, start_y)
+		var velocity : Vector2 = Vector2(randf_range(-10.0, 10.0), \
 			BULLET_SPEED + randf_range(0.0, 20.0))
 		_spawn_bullet(start, velocity)
 
 
+# 实例化一颗 BambooBullet，设置速度/伤害/寿命/颜色后加入本回合节点。
 func _spawn_bullet(pos : Vector2, velocity : Vector2) -> void:
 	var bullet = BULLET_SCENE.instantiate()
 	if bullet == null:
@@ -714,13 +746,13 @@ func clear_bullets() -> void:
 - 持续 4.2 秒后清掉所有子弹，回到 `Button`，回合索引循环到 0。
 - 玩家在每个弹幕接触时由 `hurtbox` 判定；`BULLET_DAMAGE = 4` 会通过 `hb.color` 传给红魂的 `on_hit()`，再由红魂扣 `GameData.player_hp`。不需要在回合脚本里每帧自己查重叠。
 
-**为什么 `end_turn` 不能调用 `super.end_turn()`：** 基类 `BattleTurnBase.end_turn()` 会 `turn_index += 1` 并 `queue_free()` 当前回合。本场只有一个回合场景，释放后再轮到它就会不存在。这里重写后只做循环和切状态，节点会一直保留到战斗结束。
+**为什么 Bamboo 仍重写 `end_turn`：** 基类 `BattleTurnBase.end_turn()` 现在也会按 `turns` 数组循环且不释放自身；Bamboo 保留自己的版本以显式清理子弹并重置结束标记。
 
 **想加第二套弹幕时**：不要把它塞进一个带十几个导出参数的大回合里。另写一个 `bamboo_turn_2.gd` 和 `.tscn`，把新的回合节点加到遭遇战场景，展开根节点的 `turns` 数组，把两个回合节点都拖进去（不要再回到 `_ready()` 里用 `assign()` 写）。每个回合脚本各自实现 `turn_dialog`、`turn_start`、`turn_process`、`end_turn`；`turn_index = (turn_index + 1) % turns.size()` 会帮你循环。
 
 ### 7-4. 新建 bamboo_turn.tscn 并替换空壳节点
 
-1. 复制 `Scenes/Battle/Turns/battle_turn.tscn`，保存为 `Scenes/Battle/Battles/EncounterBamboo/bamboo_turn.tscn`。
+1. 复制 `Scenes/Battle/Turns/battle_turn.tscn`，保存为 `Scenes/Battle/Turns/BambooTurn/bamboo_turn.tscn`。
 2. 打开新场景，选中根节点，把 Script 换成 `bamboo_turn.gd`，根节点名改成 `BambooTurn`，保存。
 3. 打开 `encounter_bamboo.tscn`。
 4. 选中旧的 `BambooTurn` 子节点（它目前实例化的是基础 `battle_turn.tscn`），右键删除。
@@ -753,26 +785,15 @@ Bamboo           BattleEnemy，位置 (320, 150)
 
 ### 8-2. 让触发器进入 Bamboo 战斗
 
-当前 `RoomTest1` 里的触发器的 `encounter_scene` 还指着 LUMI。要让玩家在房间中撞到触发器时进入 Bamboo：
+当前 `RoomTest1` 中已经有两个可用的遭遇触发器：`EncounterTrigger` 指向 Bamboo（`uid://bocqvfwdkmtjt`），`LumiEncounterTrigger` 指向 LUMI（`uid://c4uubxyf1p0h0`）。它们都实例化自 `encounter_trigger.tscn`，带有 `body_entered` 信号连接且碰撞 mask 能检测到 Frisk。
 
-1. 打开 `Scenes/Rooms/RoomTest1/room_test_1.tscn`。
-2. 选中你用于测试的 `EncounterTrigger` 节点。
-3. 在检查器里把 `encounter_scene` 改成 `res://Scenes/Battle/Battles/EncounterBamboo/encounter_bamboo.tscn`。
-4. 保存。
-
-如果你使用自己的房间，就把上述路径填到那个房间的触发器里，同时把脚本顶部的 `RETURN_SCENE_PATH` 改成该房间场景路径。两个路径不一致时，打完会回到另一个房间。
+如果你使用自己的房间，就复制 `Scenes/Objects/Trigger/EncounterTrigger/encounter_trigger.tscn` 实例并把 `encounter_scene` 填为目标战斗场景，同时把战斗脚本上的 `return_scene_path` 导出属性改成该房间场景路径。两个路径不一致时，打完会回到另一个房间。
 
 **关于返回后的重复触发：** 如果触发器就在房间出生点附近，战斗结束切回房间时可能立刻再次触发。测试时可以先把触发器往远处移，或者把它做成一次性/带冷却；这不影响战斗脚本本身。最简单的验证方式是先直接打开 `encounter_bamboo.tscn` 按 F6（Run Current Scene），不经过触发器。
 
 ### 8-3. 子弹图（可选）
 
-`bamboo_bullet.tscn` 从 LUMI 复制后先用的是 LUMI 星星图，代码会给它染上绿色，所以逻辑不受影响。想换竹叶图时，把图片放到：
-
-```text
-Assets/Sprites/Battle/Bullets/bamboo/bamboo_leaf.png
-```
-
-建议 16×16（透明 PNG，像素风），然后打开 `bamboo_bullet.tscn`，在 `Sprite2D` 的 Texture 里指定它。不要修改 HurtBox 的碰撞层或 `CircleShape2D` 半径 5 的判定范围，除非你想让判定和画面一起变大。
+`bamboo_bullet.tscn` 当前使用 `Assets/Sprites/Battle/Bullets/bamboo/bamboo_attack.png` 图集（18 帧 AnimatedSprite2D），`setup()` 会把贴图染成竹绿色。不要修改 HurtBox 的碰撞层/遮罩；`RectangleShape2D` 保持 `resource_local_to_scene = true`，判定高度由 `hurt_box.gd` 按动画帧查表调整。
 
 ---
 
@@ -780,27 +801,27 @@ Assets/Sprites/Battle/Bullets/bamboo/bamboo_leaf.png
 
 全部写完后，按顺序检查：
 
-1. **直接运行战斗场景**：用 F6 打开 `encounter_bamboo.tscn`。应能看到开场白、底部 `Bamboo` 血条 100/100、`FIGHT / ACT / ITEM / MERCY` 四个按钮。
-2. **ACT → 查看**：玩家对话框显示 Bamboo 的信息；确认完后出现 Bamboo 的敌人气泡，再进入弹幕。
-3. **ACT → 交流两次**：第二次交流后，对话框提示 Spare 变黄，底部 MERCY 的 Spare 应为黄色；第三次选择 MERCY → Spare 应进入饶恕对话并返回房间。
+1. **直接运行战斗场景**：用 F6 打开 `encounter_bamboo.tscn`。应能看到开场白（`[*]竹子的清香在空气中进发`）、底部 `竹小筒` 血条 70/70、`FIGHT / ACT / ITEM / MERCY` 四个按钮。
+2. **ACT → 查看**：玩家对话框显示竹小筒的信息；确认完后出现敌人气泡，再进入弹幕。
+3. **ACT → 夸夸**：选择“夸夸”后竹小筒的 `can_spare` 变为 true，底部 MERCY 的 Spare 应为黄色；再选择 MERCY → Spare 应进入饶恕对话并返回房间。
 4. **MERCY → Flee**：`can_flee=true`，应直接进入逃跑对话并返回。
 5. **FIGHT**：命中时显示像素伤害数字并扣血，抽空判定条显示 MISS 且不扣血；HP 打到 0 后出现胜利对话，奖励 30 EXP 和 15 G。若敌人剩 1 HP 还活着，之后应进入敌人回合。
-6. **ITEM**：不是只检查回血函数，而是进入 Bamboo 的战斗物品菜单。确认选中的槽位、显示的名字、执行 `_used()` 后的 HP、文案，以及随后按场规则处理的扣槽。现有试用怪物糖果的 `effects: [5.0]` 走共享恢复逻辑，且仍由 Bamboo 入口移除；把它的回复量换到全满时，已满 HP 不越界，但物品移除不能被写成“只有没满血才扣”。旧派仅写恢复文案和移除；旧 XR 的使用无回血。别把一个入口的回血或扣除结果套到其他菜单上。
+6. **ITEM**：进入 Bamboo 的战斗物品菜单，确认选中的槽位、显示名、执行 `_used()` 后的 HP、文案与扣槽。怪物糖果的 `effects: [5.0]` 走共享恢复逻辑，`used_text` 来自 `DATA`；所有入口在 `used_text` 非空时按对象引用统一移除物品，满血使用也会被消耗。旧派回复 99 HP；旧 XR 的使用无回血。世界面板与 LUMI 使用同一规则。
 7. **死亡**：在弹幕回合站着不动，直到 HP 归零。应清掉子弹并显示死亡对话；确认后 HP 回满并回标题。
-8. **触发器**：把 `Scenes/Battle/Enemy/battle_enemy.gd` 的中性默认值恢复后，再从房间走到触发器，确认进入的是 Bamboo 而不是 LUMI。战斗结束后确认回到 `RETURN_SCENE_PATH`。
+8. **触发器**：从房间走到 `EncounterTrigger` 确认进入 Bamboo，走到 `LumiEncounterTrigger` 确认进入 LUMI。战斗结束后确认回到 `return_scene_path` 指定的房间。
 
-如果第 3 项里 ACT → 交流后没有出现敌人气泡，先检查 `BambooTurn` 是否已经换成 `bamboo_turn.tscn`；如果连弹幕都没有，检查 `bamboo_turn.gd` 的 `BULLET_SCENE` 路径和 `bamboo_bullet.tscn` 的根脚本。
+如果第 3 项里 ACT → 夸夸后没有出现敌人气泡，先检查 `BambooTurn` 是否已经换成 `bamboo_turn.tscn`；如果连弹幕都没有，检查 `bamboo_turn.gd` 的 `BULLET_SCENE` 路径和 `bamboo_bullet.tscn` 的根脚本。
 
 ---
 
 ## 常见坑
 
-- **不要用 `Battle.get_enemy_maxhp()` / `get_enemy_hp()`。** 这两个辅助方法目前读错字段，直接用 `enemy.enemy_maxhp` / `enemy.enemy_hp`。
-- **不要调用基类的 `end_turn()`。** 它会 `queue_free()` 自己；Bamboo 的单回合循环必须重写（第 7 步已经重写）。
+- **敌人 HP 字段。** `Battle.get_enemy_maxhp()` / `get_enemy_hp()` 已读取正确的 `enemy_maxhp` / `enemy_hp` 并带范围校验；直接访问 `enemy.enemy_maxhp` / `enemy.enemy_hp` 也可以。
+- **回合结束。** 基类 `BattleTurnBase.end_turn()` 现在按 `turns` 数组循环且不释放自身；Bamboo 仍重写它以清理子弹并重置结束标记。
 - **ACT 行动名和数组必须一致。** 菜单显示的是 `enemy.enemy_action`；`_slot` 不带 `* ` 前缀；大小写、中文版本都要匹配。
 - **对话换行。** 战斗对话框和敌人气泡都不会自动折行得很好；中文长句手动加 `\n`，并用 `[align]` 居中第二行（和 LUMI 的写法一致）。
-- **共用效果，不等于共用扣槽。** 当前 `effects` 只表达 HP 修复量，`heal` 不是它的入口；Bamboo 的 `item_dialog` 在 `_used()` 后无条件扣槽，世界面板和 LUMI 当前不这样扣。保留槽号和物品身份，不要在战斗脚本按物品名添加效果分支。第 4 步说明现有接口与边界，不要求改造成新的物品表。
-- **基类默认值。** 完成本手册后把 `Scenes/Battle/Enemy/battle_enemy.gd` 里的 Bamboo 默认值清理掉，避免其他遭遇战“凭空变成 Bamboo”。本场数据以场景根节点和 `Bamboo` 子节点的检查器值为准，脚本里的 `_ready()` 只重置 `BattleData` 状态。
+- **统一扣槽规则。** `effects` 只表达 HP 修复量，`heal` 不是它的入口；世界面板、Bamboo、LUMI 都在调用 `_used()` 后，若 `used_text` 非空则通过 `GameData.remove_inventory_item(item)` 按对象引用移除物品。保留物品身份，不要在战斗脚本按物品名添加效果分支。
+- **基类默认值。** `BattleEnemy` 基类默认值已清理为中性值；本场数据以场景根节点和 `Bamboo` 子节点的检查器值为准，脚本里的 `_ready()` 重置 `BattleData` 状态并同步开场白。
 - **返回与存档。** `_finish_battle` 之后不会自动存档；玩家在大地图存档点保存后才会写入 `user://save.ini`。
 - **`_battle_over` 保护。** 结束战斗后还可能有输入/计时器回调进来，所以第 6 步的两个通用回调要加保护，FIGHT/ACT/ITEM/MERCY 钩子也要保留开头的 `if _battle_over: return`。
 
@@ -814,7 +835,7 @@ Assets/Sprites/Battle/Bullets/bamboo/bamboo_leaf.png
 | --- | --- | --- | --- |
 | `Assets/Sprites/Battle/Enemies/bamboo/bamboo_idle.png` | 37×72 左右 | `encounter_bamboo.tscn` 的 `Bamboo/Sprite2D`（scale 2） | 已有 |
 | `Assets/Sprites/Battle/Backgrounds/bamboo_bg.png` | 640×480 | `encounter_bamboo.tscn` 的 `Backdrop` | 缺，可稍后补 |
-| `Assets/Sprites/Battle/Bullets/bamboo/bamboo_leaf.png` | 16×16 透明 PNG（建议） | `bamboo_bullet.tscn` 的 `Sprite2D` | 缺，暂时沿用 LUMI 星星图也能跑 |
+| `Assets/Sprites/Battle/Bullets/bamboo/bamboo_attack.png` | 26×174×18 帧图集 | `bamboo_bullet.tscn` 的 `AnimatedSprite2D` | 已有 |
 
 其余 UI、战斗框、对话框、伤害数字、MISS、按钮均使用项目现有资源，不需要新增。
 
@@ -825,9 +846,11 @@ Assets/Sprites/Battle/Bullets/bamboo/bamboo_leaf.png
 ```text
 Scenes/Battle/Battles/EncounterBamboo/
 ├── encounter_bamboo.gd
-├── encounter_bamboo.tscn
+└── encounter_bamboo.tscn
+Scenes/Battle/Turns/BambooTurn/
 ├── bamboo_turn.gd
-├── bamboo_turn.tscn
+└── bamboo_turn.tscn
+Scenes/Battle/Bullets/BambooBullet/
 ├── bamboo_bullet.gd
 └── bamboo_bullet.tscn
 ```

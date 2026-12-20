@@ -1,0 +1,34 @@
+{
+  "input": {
+    "schemaVersion": "1.0.0",
+    "repository": "example-org/example-repo",
+    "visibility": "public",
+    "category": "app",
+    "description": "示例应用仓库：展示仓库标准声明、双语 README、文档站与 GitHub Actions 基线。",
+    "topics": [
+      "example-app",
+      "json-schema",
+      "github-actions",
+      "docs-site",
+      "bilingual"
+    ],
+    "homepage": "https://example.com/",
+    "license": "Apache-2.0",
+    "readme": {
+      "primary": "zh-CN",
+      "languages": [
+        "zh-CN",
+        "en"
+      ]
+    },
+    "docsSite": {
+      "path": "docs-site",
+      "url": "https://example.com/docs/"
+    },
+    "workflows": {
+      "ci": ".github/workflows/ci.yml",
+      "docsPages": null
+    }
+  },
+  "expectedErrorCode": "REPO_DOCS_PUBLISH_WORKFLOW_MISSING"
+}

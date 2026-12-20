@@ -1,0 +1,31 @@
+{
+  "schemaVersion": "1.0.0",
+  "repository": "UT-CBYT-Team/undertale-cyan-bide-your-time",
+  "visibility": "public",
+  "category": "app",
+  "description": "基于 Godot 4 的《Undertale》同人游戏《静待佳机》（Cyan Bide Your Time）：包含大地图探索、回合制弹幕战斗、物品与电话系统及遭遇战。",
+  "topics": [
+    "undertale",
+    "fangame",
+    "godot",
+    "gdscript",
+    "bullet-hell",
+    "turn-based",
+    "rpg",
+    "game-development"
+  ],
+  "homepage": null,
+  "license": "AGPL-3.0-only",
+  "readme": {
+    "primary": "zh-CN",
+    "languages": [
+      "zh-CN",
+      "en"
+    ]
+  },
+  "docsSite": null,
+  "workflows": {
+    "ci": ".github/workflows/ci.yml",
+    "docsPages": null
+  }
+}

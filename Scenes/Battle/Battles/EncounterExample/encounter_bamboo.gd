@@ -1,6 +1,6 @@
 # ============================================================================
-# 文件：Scenes/Battle/Battles/EncounterBamboo/encounter_bamboo.gd
-# 作用：Bamboo 遭遇战的空壳。只接通必要节点和流程起点。
+# 文件：Scenes/Battle/Battles/EncounterExample/encounter_bamboo.gd
+# 作用：遭遇战模板空壳（EncounterExample）。只接通必要节点和流程起点。
 # 说明：带 [占位符] 的地方就是需要填写 Bamboo 内容的位置；当前全部留空。
 #      还没有搬 LUMI 的行动、物品、饶恕或弹幕逻辑。
 # ============================================================================
@@ -97,8 +97,5 @@ func _on_battle_enemy_dialog_dialog_finished() -> void:
 
 
 func _begin_enemy_phase() -> void:
-	# 进入敌人回合；BambooTurn 目前是空壳，填好弹幕后才会真正有内容。
-	if turns.is_empty():
-		BattleData.set_button_state("Button")
-		return
-	BattleData.set_button_state("EnemyDialog")
+	# 模板回合是空壳（BattleTurn 的 turn_dialog 为空），直接回到主菜单避免卡在 EnemyDialog。
+	BattleData.set_button_state("Button")

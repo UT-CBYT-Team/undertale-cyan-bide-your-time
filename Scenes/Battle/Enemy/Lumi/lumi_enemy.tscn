@@ -1,4 +1,4 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=3 format=3 uid="uid://djbcrpt16mr1l"]
 
 [ext_resource type="Script" uid="uid://bsrf5qlrwj1wg" path="res://Scenes/Battle/Enemy/Lumi/lumi_enemy.gd" id="1_lumi"]
 [ext_resource type="Texture2D" uid="uid://besiqq3wx0i0" path="res://Assets/Sprites/Battle/Enemies/Lumi/lumi_idle.png" id="2_lumi"]
@@ -8,6 +8,7 @@ script = ExtResource("1_lumi")
 enemy_name = "LUMI"
 enemy_maxhp = 70.0
 enemy_hp = 70.0
+can_spare = false
 enemy_action = Array[String](["Check", "Sing", "Reason"])
 
 [node name="Sprite2D" type="Sprite2D" parent="."]

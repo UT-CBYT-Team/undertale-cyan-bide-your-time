@@ -1,0 +1,29 @@
+{
+  "input": {
+    "schemaVersion": "1.0.0",
+    "repository": "example-org/example-lib",
+    "visibility": "public",
+    "category": "library",
+    "description": "Example public library: English-only README declaration.",
+    "topics": [
+      "library",
+      "json-schema",
+      "tooling",
+      "bilingual"
+    ],
+    "homepage": null,
+    "license": "MIT",
+    "readme": {
+      "primary": "en",
+      "languages": [
+        "en"
+      ]
+    },
+    "docsSite": null,
+    "workflows": {
+      "ci": ".github/workflows/ci.yml",
+      "docsPages": null
+    }
+  },
+  "expectedErrorCode": "REPO_README_BILINGUAL_REQUIRED"
+}

@@ -14,8 +14,8 @@ extends CharacterBody2D
 
 const CHOOSE : AudioStream = preload("uid://suyat3ua5s23")
 const CONFIRM : AudioStream = preload("uid://bxw3hsmxibamf")
-# SPEED=5000 先乘 delta 得到 velocity，move_and_slide() 内部还会再乘一次 delta；在 60 物理帧下实际约 83 像素/秒，原写法如此。
-const SPEED : float = 5000
+# 移动速度（像素/秒）：保持原 60 物理帧下约 83.3 像素/秒的手感，但不随物理帧率变化。
+const SPEED : float = 5000.0 / 60.0
 # state 为 idle/move，dir 为 down/up/left/right；两者拼接得到动画名。
 var state : String = "idle"
 var dir : String = "down"
@@ -36,11 +36,12 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 
 
-# 读取四向输入并归一化；有输入时按 SPEED × delta 设置 velocity、把 ray_cast 指向移动方向并置状态为 move，否则速度归零并回到 idle。
-func move(delta : float) -> void:
+# 读取四向输入并归一化；有输入时按 SPEED 设置 velocity、把 ray_cast 指向移动方向并置状态为 move，否则速度归零并回到 idle。
+# move_and_slide() 内部会乘以物理帧 delta，所以 velocity 直接使用像素/秒。
+func move(_delta : float) -> void:
 	var move_dir : Vector2 = Input.get_vector("left", "right", "up", "down").normalized()
 	if move_dir :
-		velocity = move_dir * SPEED * delta
+		velocity = move_dir * SPEED
 		ray_cast.target_position = move_dir * 20
 		state = "move"
 	else :
@@ -69,9 +70,11 @@ func process_animation() -> void:
 # confirm 时用 ray_cast 检测碰撞体，若为 OverworldObject 就调用其 _on_player_action()；menu 时打开探索主菜单并播放选择音效。
 func process_action() -> void:
 	if Input.is_action_just_pressed("confirm") :
-		var collider : Object = ray_cast.get_collider()
-		if collider is OverworldObject :
-			collider.call("_on_player_action")
+		ray_cast.force_raycast_update()
+		if ray_cast.is_colliding() :
+			var collider : Object = ray_cast.get_collider()
+			if collider is OverworldObject :
+				collider.call("_on_player_action")
 	elif Input.is_action_just_pressed("menu"):
 		OverworldUIManager.show_menu_ui()
 		GlobalSoundPlayer.play_sound(CHOOSE)

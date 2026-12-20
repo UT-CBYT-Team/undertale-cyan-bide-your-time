@@ -1,0 +1,28 @@
+{
+  "input": {
+    "schemaVersion": "1.0.0",
+    "repository": "example-org/private-tool",
+    "visibility": "private",
+    "category": "library",
+    "description": "私有基础库示例：仅提供中文 README，不要求英文与文档站。",
+    "topics": [
+      "library",
+      "internal",
+      "json-schema",
+      "tooling"
+    ],
+    "homepage": null,
+    "license": "Apache-2.0",
+    "readme": {
+      "primary": "zh-CN",
+      "languages": [
+        "zh-CN"
+      ]
+    },
+    "docsSite": null,
+    "workflows": {
+      "ci": ".github/workflows/ci.yml",
+      "docsPages": null
+    }
+  }
+}

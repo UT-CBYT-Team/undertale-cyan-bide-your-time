@@ -24,14 +24,13 @@ func _get_type() -> ITEMTYPE:
 	return ITEMTYPE.NORMAL
 
 
-# 使用效果：恢复 8 HP（不超过上限），生成两行对话，然后从物品栏移除。
+# 使用效果：恢复 8 HP（不超过上限），生成两行对话；是否移除由使用入口根据 used_text 统一处理。
 func _used(_slot : int) -> void:
 	GameData.player_hp = min(GameData.player_maxhp, GameData.player_hp + 8.0)
 	used_text = [
 		"[*]你吃下了星光糖。",
 		"[*]温暖的甜味散开，\n[align]你恢复了 8 点 HP。",
 	]
-	GameData.remove_item_form_inventory(_slot)
 
 
 # 查看说明。
@@ -41,9 +40,8 @@ func _info(_slot : int) -> void:
 	]
 
 
-# 丢弃：先写文本，再移除。
+# 丢弃：写文本；是否移除由使用入口统一处理。
 func _drop(_slot : int) -> void:
 	drop_text = [
 		"[*]你丢掉了星光糖。",
 	]
-	GameData.remove_item_form_inventory(_slot)

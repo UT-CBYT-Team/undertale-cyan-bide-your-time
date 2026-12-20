@@ -8,6 +8,9 @@
 extends OverworldUIPanel
 
 
+# 打开面板的帧号：同步显示后忽略打开当帧的 confirm/cancel，避免打开操作被面板同帧再次消费。
+var _opened_frame : int = -1
+
 @export var name_label : Label
 @export var lv_label : Label
 @export var time_label : Label
@@ -29,7 +32,7 @@ var state : int = 1
 var select_index : int = 1
 
 
-# 刷新菜单、重置状态，并显示选项；如果面板原本不可见，会先治疗到满 HP 再显示。
+# 同步刷新菜单、重置状态并显示选项；如果面板原本不可见，会先治疗到满 HP 再显示。
 func ui_show() -> void:
 	update_menu()
 	state = 1
@@ -37,26 +40,28 @@ func ui_show() -> void:
 	color_control.modulate = Color.WHITE
 	options_control.visible = true
 	save_text_label.visible = false
-	await get_tree().create_timer(0.025).timeout
-	if !visible :
+	var was_visible : bool = visible
+	visible = true
+	_opened_frame = Engine.get_process_frames()
+	if !was_visible :
 		GameData.player_hp = GameData.player_maxhp
 		GlobalSoundPlayer.play_sound(HEAL)
-	visible = true
-	
 
-# 等待 0.025 秒后隐藏面板。
+
+# 立即隐藏面板。
 func ui_hide() -> void:
-	await get_tree().create_timer(0.025).timeout
 	visible = false
 
 
 # 面板可见时处理输入：cancel 关闭；state=1 时左右切换 SAVE/返回、confirm 执行保存或关闭；state=2 时 confirm 关闭。同时把灵魂光标移到对应选项。
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
+	if !visible or Engine.get_process_frames() <= _opened_frame :
+		return
 	if visible :
-		
 		if Input.is_action_just_pressed("cancel") :
 			OverworldUIManager.hide_save_ui()
-		
+			return
+
 		if state == 1 :
 			if Input.is_action_just_pressed("left") or Input.is_action_just_pressed("right") :
 				select_index = 2 if select_index == 1 else 1
@@ -70,7 +75,8 @@ func _process(delta: float) -> void:
 					save_text_label.visible = true
 				else:
 					OverworldUIManager.hide_save_ui()
-			
+					return
+
 			if select_index == 1 :
 				soul_cursor.global_position = option1_marker.global_position
 			else:
@@ -78,6 +84,7 @@ func _process(delta: float) -> void:
 		else:
 			if Input.is_action_just_pressed("confirm") :
 				OverworldUIManager.hide_save_ui()
+				return
 
 
 # 调用 GameData.save_file() 写入存档，并刷新面板中显示的上次存档信息。
@@ -86,13 +93,12 @@ func _save() -> void:
 	update_menu()
 
 
-# 显示 previous_*（上次存档信息），把游玩秒数格式化为“分:秒”后写入时间标签；原代码先给 time_label 赋了一次整秒值，随后被 mm:ss 覆盖。
+# 显示 previous_*（上次存档信息），把游玩秒数格式化为“分:秒”后写入时间标签。
 func update_menu() -> void:
 	name_label.text = GameData.player_previous_name
 	lv_label.text = "LV " + str(int(GameData.player_previous_lv))
-	@warning_ignore("integer_division")
-	time_label.text = str(int(GameData.player_previous_time))
-	var minute : int = int(GameData.player_previous_time) / 60
-	var second : int = int(GameData.player_previous_time) % 60
-	time_label.text = str(minute) + ":" + str(second)
+	var total_seconds : int = int(GameData.player_previous_time)
+	var minute : int = floori(float(total_seconds) / 60.0)
+	var second : int = total_seconds % 60
+	time_label.text = "%d:%02d" % [minute, second]
 	room_label.text = GameData.player_previous_room

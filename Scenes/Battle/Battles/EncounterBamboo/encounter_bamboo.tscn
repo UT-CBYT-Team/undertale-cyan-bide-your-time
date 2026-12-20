@@ -55,7 +55,7 @@ position = Vector2(320, 320)
 z_index = 99
 position = Vector2(48, 454)
 default_damage = 3.0
-hit_invincibility_frames = 36
+hit_invincibility_time = 0.6
 can_move = false
 
 [node name="BattleMenu" parent="." unique_id=340314053 instance=ExtResource("8_menu")]

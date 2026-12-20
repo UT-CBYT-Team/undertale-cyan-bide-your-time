@@ -34,9 +34,13 @@ var option_callback : Callable = Callable()
 
 var _select_index : int = 1
 var _can_select : bool = false
+# 对话代次：每次开始/结束/切场景递增，用来丢弃延迟回调（选项打字等待）的过期结果。
+var _dialog_token : int = 0
+# 选项阶段：0 空闲/非选项，1 等主文本结束后的延迟，2 等选项一打字，3 等选项一后的延迟，4 等选项二打字，5 可确认选择。
+var _option_stage : int = 0
 
 
-# 初始化时调用 dialog_end() 隐藏面板并发出 dialog_finished（dialog_end 内含 0.025 秒 await）。
+# 初始化时调用 dialog_end() 隐藏面板。
 func _ready() -> void:
 	dialog_end()
 
@@ -54,17 +58,24 @@ func _process(_delta: float) -> void:
 					2:
 						soul_cursor.global_position = option_typer_marker_2.global_position
 				if Input.is_action_just_pressed("confirm"):
-					option_callback.callv([_select_index])
+					_can_select = false
+					_option_stage = 0
+					var callback : Callable = option_callback
+					option_callback = Callable()
+					if callback.is_valid():
+						callback.callv([_select_index])
+					if !_started :
+						return
 					if dialog_list.is_empty() :
 						dialog_end()
 					else:
 						_goto_next()
 		elif typer.is_typer_finished() :
-				if Input.is_action_just_pressed("confirm"):
-					if dialog_list.is_empty() :
-						dialog_end()
-					else:
-						_goto_next()
+			if Input.is_action_just_pressed("confirm"):
+				if dialog_list.is_empty() :
+					dialog_end()
+				else:
+					_goto_next()
 
 
 # 向队尾追加一条普通对话，默认选项文本为 Yes / No、回调为空。
@@ -91,54 +102,113 @@ func dialog_select_add(msg : String, callback : Callable = Callable(), option_te
 	dialog_list.append(dialog_dict)
 
 
-# 显示面板、标记已启动，并立即取队首条目开始打字。
+# 显示面板、标记已启动，并立即取队首条目开始打字；队列为空时直接结束。
 func dialog_start() -> void:
+	if dialog_list.is_empty() :
+		dialog_end()
+		return
+	_dialog_token += 1
 	visible = true
 	_started = true
+	_can_select = false
 	_goto_next()
 
 
-# 隐藏面板，等待 0.025 秒后清除启动标记并发出 dialog_finished；外部常用一次性连接等待这个信号。
+# 立即隐藏面板、清除启动标记并发出 dialog_finished（幂等，可防止等待期间的重复结束与过期回调）。
 func dialog_end() -> void:
+	var was_active : bool = _started or visible
+	_dialog_token += 1
 	visible = false
-	await get_tree().create_timer(0.025).timeout
 	_started = false
-	dialog_finished.emit()
+	is_option = false
+	_can_select = false
+	_option_stage = 0
+	option_callback = Callable()
+	dialog_list.clear()
+	if is_instance_valid(option_typer_1) :
+		option_typer_1.restart("")
+	if is_instance_valid(option_typer_2) :
+		option_typer_2.restart("")
+	if is_instance_valid(select_ui_node) :
+		select_ui_node.visible = false
+	if is_instance_valid(soul_cursor) :
+		soul_cursor.visible = false
+	if was_active :
+		dialog_finished.emit()
+
+
+# 切场景前复位对话状态：取消挂起的延迟回调并隐藏面板，不触发 dialog_finished。
+func reset_for_scene_change() -> void:
+	_dialog_token += 1
+	dialog_list.clear()
+	visible = false
+	_started = false
+	is_option = false
+	_can_select = false
+	_option_stage = 0
+	option_callback = Callable()
+	if is_instance_valid(select_ui_node) :
+		select_ui_node.visible = false
+	if is_instance_valid(soul_cursor) :
+		soul_cursor.visible = false
 
 
 # 从队首 pop_front 取出下一条对话，装载选项文本和回调，调用 TextTyper.restart() 重显文本，并隐藏选项 UI 与灵魂光标。
 func _goto_next() -> void:
+	if dialog_list.is_empty() :
+		dialog_end()
+		return
 	var dict : Dictionary = dialog_list.pop_front()
 	is_option = dict["is_option"]
 	option_text_1 = dict["option_text_1"]
 	option_text_2 = dict["option_text_2"]
 	option_callback = dict["callback"]
-	typer.restart(dict["text"])
-	select_ui_node.visible = false
 	_can_select = false
+	_option_stage = 0
+	if is_instance_valid(option_typer_1) :
+		option_typer_1.restart("")
+	if is_instance_valid(option_typer_2) :
+		option_typer_2.restart("")
+	select_ui_node.visible = false
 	soul_cursor.visible = false
+	typer.restart(dict["text"])
 
 
-# 主文本打完：若是选项对话，就显示选项 UI、清空两个选项打字机，等待 0.5 秒后开始打选项一。
+# 主文本打完：若是选项对话，就显示选项 UI，等待 0.5 秒后开始打选项一。
 func _on_text_typer_typer_finished() -> void:
-	if is_option :
-		select_ui_node.visible = true
-		option_typer_1.text = ""
-		option_typer_2.text = ""
-		await get_tree().create_timer(0.5).timeout
-		option_typer_1.restart(option_text_1)
+	if !_started or !is_option or _option_stage != 0 :
+		return
+	var token : int = _dialog_token
+	_option_stage = 1
+	select_ui_node.visible = true
+	option_typer_1.text = ""
+	option_typer_2.text = ""
+	await get_tree().create_timer(0.5).timeout
+	if token != _dialog_token or !_started or !is_option or _option_stage != 1 :
+		return
+	_option_stage = 2
+	option_typer_1.restart(option_text_1)
 
 
 # 选项一打完后等待 0.5 秒，再开始打选项二。
 func _on_text_typer_option_1_typer_finished() -> void:
+	if !_started or !is_option or _option_stage != 2 :
+		return
+	var token : int = _dialog_token
+	_option_stage = 3
 	await get_tree().create_timer(0.5).timeout
+	if token != _dialog_token or !_started or !is_option or _option_stage != 3 :
+		return
+	_option_stage = 4
 	option_typer_2.restart(option_text_2)
 
 
 # 选项二打完后允许选择：默认选中第 1 项并显示灵魂光标。
 func _on_text_typer_option_2_typer_finished() -> void:
+	if !_started or !is_option or _option_stage != 4 :
+		return
+	_option_stage = 5
 	_can_select = true
 	_select_index = 1
 	soul_cursor.visible = true
-	
-	
+	soul_cursor.global_position = option_typer_marker_1.global_position

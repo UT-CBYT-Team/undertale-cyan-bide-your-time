@@ -1,3 +1,30 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Godot editor / importer temporary files
+*.tmp
+*.translation
+.import/
+export.cfg
+
+# Mono-specific ignores (currently unused)
+.mono/
+data_*/
+mono_crash.*.json
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Node / Python tooling caches
+node_modules/
+__pycache__/
+*.pyc
+
+# Local Godot export and packaging outputs
+/build/
+/dist/
+
+# Note: export_presets.cfg, *.import and *.uid are versioned project metadata and must NOT be ignored.

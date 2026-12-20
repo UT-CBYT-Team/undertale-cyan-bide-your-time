@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Undertale System Pro"
+config/name="静待佳机"
 config/version="v1.9"
 run/main_scene="uid://bp5ktd0c8npua"
 config/features=PackedStringArray("4.8", "GL Compatibility")
@@ -36,7 +36,7 @@ window/stretch/mode="canvas_items"
 
 [dotnet]
 
-project/assembly_name="Undertale System Pro"
+project/assembly_name="JingDaiJiaJi"
 
 [input]
 

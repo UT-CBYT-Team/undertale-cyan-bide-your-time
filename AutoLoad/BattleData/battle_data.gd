@@ -2,7 +2,7 @@
 # 文件：AutoLoad/BattleData/battle_data.gd
 # 作用：全局战斗状态机（Autoload：BattleData）。
 # 读码提示：state 表示行动方（Player / Enemy），button_state 表示战斗菜单或回合阶段。
-# 读码提示：button_state 的 setter 里有一个 0.01 秒的 await，写入后 state 的同步不是同帧立即完成。
+# 读码提示：写入 button_state 时同步更新 state（EnemyDialog/EnemyTurn 归为 Enemy，其余归为 Player），读取立即可见。
 # ============================================================================
 #
 extends Node
@@ -13,7 +13,7 @@ extends Node
 
 
 # 状态枚举：Button=主菜单；EnemyChoice/FightAim/FightAnim/ActChoice/ItemChoice/MercyChoice=子菜单；Dialog/EnemyDialog=对话；EnemyTurn=敌人回合。
-# button_state 属性紧跟在枚举之后：setter 延迟 0.01 秒后设置 state（EnemyDialog/EnemyTurn 归为 Enemy，其余归为 Player），再写回 button_state。
+# button_state 属性紧跟在枚举之后：setter 同步设置 state，再写回 button_state。
 @export_enum(\
 	"Button",\
 	"EnemyChoice",\
@@ -27,12 +27,11 @@ extends Node
 	"EnemyTurn",\
 ) var button_state: String = "Button" :
 	set(value):
-		await get_tree().create_timer(0.01).timeout
+		button_state = value
 		if value == "EnemyDialog" or value == "EnemyTurn" :
 			state = "Enemy"
 		else:
 			state = "Player"
-		button_state = value
 	get():
 		return button_state
 
@@ -42,7 +41,7 @@ func set_state(_state) -> void:
 	state = _state
 
 
-# 通过属性 setter 写入 button_state，并在 0.01 秒后把 state 同步为 Player 或 Enemy。
+# 通过属性 setter 写入 button_state，并同步把 state 更新为 Player 或 Enemy。
 func set_button_state(_button_state) -> void:
 	button_state = _button_state
 

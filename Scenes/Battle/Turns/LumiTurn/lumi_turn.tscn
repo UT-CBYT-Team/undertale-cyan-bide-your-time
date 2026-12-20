@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://b2x2xe8bqqkdv"]
 
 [ext_resource type="Script" uid="uid://bkedm1wpu8xvq" path="res://Scenes/Battle/Turns/LumiTurn/lumi_turn.gd" id="1_turn"]
 

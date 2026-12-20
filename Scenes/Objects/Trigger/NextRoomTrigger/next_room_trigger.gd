@@ -12,7 +12,8 @@ extends OverworldTrigger
 @export var spawn_id : int = -1
 
 
-# 设置 SceneManager.spawn_id 为出生点编号，再调用 change_scene_animation_to_path() 带淡入淡出切到目标场景。
-func _on_trigger(body : CharacterBody2D) -> void:
-	SceneManager.spawn_id = spawn_id
-	SceneManager.change_scene_animation_to_path(target_scene_filepath)
+# 带淡入淡出切到目标场景，并只在切换被接受时把出生点编号交给 SceneManager；切换进行中忽略重复触发。
+func _on_trigger(_body : CharacterBody2D) -> void:
+	if SceneManager.animation_playing :
+		return
+	SceneManager.change_scene_animation_to_path(target_scene_filepath, true, true, spawn_id)

@@ -7,23 +7,24 @@
 class_name BattleCamera extends Camera2D
 
 
-var shake_num : int = 0
-var shake_range : int = 0
+var shake_num : float = 0.0
+var shake_range : float = 0.0
 var shake_pos : Vector2 = Vector2(0, 0)
 var offset_pos : Vector2 = Vector2(0, 0)
 
-# 把自己设为当前 Camera2D。
+# 加入 BattleCamera 组并把自己设为当前 Camera2D（灵魂受击时按组查找镜头）。
 func _ready():
+	add_to_group("BattleCamera")
 	make_current()
 
 
-# 若 shake_num > 0，就递减并按剩余强度随机偏移镜头位置；否则把位置重置回 (320,240)。
+# 若 shake_num > 0，就按时间递减（保持 60 FPS 下的原衰减速度）并按剩余强度随机偏移镜头位置；否则把位置重置回 (320,240)。
 func _process(delta):
-	shake_num = max(shake_num, 0)
-	if shake_num > 0 :
-		shake_num -= shake_range
-		shake_pos.x = randf_range(shake_num, -shake_num)
-		shake_pos.y = randf_range(shake_num, -shake_num)
+	shake_num = maxf(shake_num, 0.0)
+	if shake_num > 0.0 :
+		shake_num = maxf(0.0, shake_num - shake_range * delta * 60.0)
+		shake_pos.x = randf_range(-shake_num, shake_num)
+		shake_pos.y = randf_range(-shake_num, shake_num)
 		position.x = offset_pos.x + shake_pos.x
 		position.y = offset_pos.y + shake_pos.y
 	else:

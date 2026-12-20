@@ -2,11 +2,14 @@
 # 文件：Scripts/Telephones/TelephoneBase.gd
 # 作用：电话基类（class_name：BaseTelephone，@abstract，RefCounted）。
 # 读码提示：当前工程只有这个抽象基类，TelephoneDB 也没有注册具体电话实现；子类需要实现显示名、ID，并可重写 _used() 填充 used_text。
-# 读码提示：BaseTelephone 自身没有声明 used_text 字段；call_panel 在具体电话实例上读取它，子类需要自行提供该字段。
 # ============================================================================
 #
 @abstract
 class_name BaseTelephone extends RefCounted
+
+
+# 使用电话产生的对话文本：由 call_panel 在调用 _used() 后读取。
+var used_text : Array[String] = []
 
 
 # 抽象方法：返回电话显示名。

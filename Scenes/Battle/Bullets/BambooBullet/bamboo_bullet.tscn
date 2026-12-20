@@ -139,6 +139,7 @@ animations = [{
 }]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_lwc8k"]
+resource_local_to_scene = true
 size = Vector2(20, 3)
 
 [node name="BambooBullet" type="Node2D" unique_id=116518624 node_paths=PackedStringArray("sprite", "hb")]
@@ -149,6 +150,7 @@ hb = NodePath("HurtBox")
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=849467107]
 sprite_frames = SubResource("SpriteFrames_wi6is")
 animation = &"attack"
+autoplay = &"attack"
 
 [node name="HurtBox" type="Area2D" parent="." unique_id=724273739]
 collision_layer = 4

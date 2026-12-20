@@ -44,20 +44,55 @@ var player_inventory : Array[BaseItem] = []
 var player_box_inventory : Array[BaseItem] = []
 
 
-# 全屏属性：setter 直接调用 DisplayServer.window_set_mode，值 3 为全屏、0 为窗口。
+# 全屏属性：setter 直接调用 DisplayServer.window_set_mode。
 var is_fullscreen : bool = false:
 	set(value):
 		if value :
-			DisplayServer.window_set_mode(3)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 		else:
-			DisplayServer.window_set_mode(0)
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 		is_fullscreen = value
 
 
-# 初始化固定长度的物品栏和箱子数组，空槽保持为 null。
+# 初始化固定长度的物品栏、箱子和电话数组，空槽保持为 null。
 func _init() -> void:
 	player_inventory.resize(player_max_inventory_capacity)
 	player_box_inventory.resize(player_max_box_inventory_capacity)
+	player_telephone.resize(player_max_telephone_capacity)
+
+
+# 每帧累加游玩时间（秒），供存档界面显示。
+func _process(delta : float) -> void:
+	player_time += delta
+
+
+# 清空三个容器并重新建满空槽，同时把已用容量计数归零。
+func _reset_containers() -> void:
+	player_inventory.clear()
+	player_inventory.resize(player_max_inventory_capacity)
+	player_box_inventory.clear()
+	player_box_inventory.resize(player_max_box_inventory_capacity)
+	player_telephone.clear()
+	player_telephone.resize(player_max_telephone_capacity)
+	player_inventory_capacity = 0
+	player_box_inventory_capacity = 0
+	player_telephone_capacity = 0
+
+
+# 按当前数组中有效对象的数量重算已用容量计数。
+func _refresh_capacities() -> void:
+	player_inventory_capacity = _count_valid(player_inventory)
+	player_box_inventory_capacity = _count_valid(player_box_inventory)
+	player_telephone_capacity = _count_valid(player_telephone)
+
+
+# 统计数组里有效（非 null 且未被释放）的对象数量。
+func _count_valid(items : Array) -> int:
+	var count : int = 0
+	for item in items :
+		if is_instance_valid(item) :
+			count += 1
+	return count
 
 
 # 把当前数值、装备 ID、物品 ID、电话 ID 写入 INI，同时记录 previous_* 字段，供存档界面显示“上次存档”的信息。
@@ -74,70 +109,101 @@ func save_file() -> void:
 	config.set_value("info", "df", player_df)
 	config.set_value("info", "time", player_time)
 	config.set_value("info", "room", player_room)
-	
+
 	player_previous_name = player_name
 	player_previous_lv = player_lv
 	player_previous_time = player_time
 	player_previous_room = player_room
-	
+
 	if is_instance_valid(player_armor) :
 		config.set_value("info", "armor", player_armor._get_id())
 	if is_instance_valid(player_weapon) :
 		config.set_value("info", "weapon", player_weapon._get_id())
-	
+
 	for i : int in player_inventory.size() :
 		if is_instance_valid(player_inventory[i]) :
 			config.set_value("inventory", str(i), player_inventory[i]._get_id())
-	
+
 	for i : int in player_box_inventory.size() :
 		if is_instance_valid(player_box_inventory[i]) :
 			config.set_value("box_inventory", str(i), player_box_inventory[i]._get_id())
-	
+
 	for i : int in player_telephone.size() :
 		if is_instance_valid(player_telephone[i]) :
 			config.set_value("telephone", str(i), player_telephone[i]._get_id())
-	
+
 	config.save(SAVE_PATH)
 
 
-# 读取 INI 并恢复玩家数据。没有存档时 get_value 会返回默认值；装备和物品按保存的 ID 经数据库重建，ID 为空时 new_instance 返回 null。
+# 读取数值字段：类型不是数值时回退到默认值，避免损坏存档触发类型错误。
+func _read_float(config : ConfigFile, section : String, key : String, default_value : float) -> float:
+	var value = config.get_value(section, key, default_value)
+	if typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT :
+		return float(value)
+	return default_value
+
+
+# 读取字符串字段：类型不是字符串/StringName 时回退到默认值。
+func _read_string(config : ConfigFile, section : String, key : String, default_value : String) -> String:
+	var value = config.get_value(section, key, default_value)
+	if typeof(value) == TYPE_STRING or typeof(value) == TYPE_STRING_NAME :
+		return str(value)
+	return default_value
+
+
+# 读取 INI 并恢复玩家数据。没有存档或存档损坏时直接返回并保持当前状态；
+# 有效存档会先清空旧容器再按保存的槽位重建，避免读档变成“追加合并”。
 func load_file() -> void:
 	var config : ConfigFile = ConfigFile.new()
-	config.load(SAVE_PATH)
-	player_name = config.get_value("info", "name", player_name)
-	player_lv = config.get_value("info", "lv", player_lv)
-	player_maxhp = config.get_value("info", "maxhp", player_maxhp)
-	player_hp = config.get_value("info", "hp", player_hp)
-	player_exp = config.get_value("info", "exp", player_exp)
-	player_next = config.get_value("info", "next", player_next)
-	player_gold = config.get_value("info", "gold", player_gold)
-	player_at = config.get_value("info", "at", player_at)
-	player_df = config.get_value("info", "df", player_df)
-	player_time = config.get_value("info", "time", player_time)
-	player_room = config.get_value("info", "room", player_room)
-	
+	if config.load(SAVE_PATH) != OK :
+		return
+	_reset_containers()
+	player_name = _read_string(config, "info", "name", player_name)
+	player_lv = _read_float(config, "info", "lv", player_lv)
+	player_maxhp = maxf(1.0, _read_float(config, "info", "maxhp", player_maxhp))
+	player_hp = clampf(_read_float(config, "info", "hp", player_hp), 0.0, player_maxhp)
+	player_exp = _read_float(config, "info", "exp", player_exp)
+	player_next = _read_float(config, "info", "next", player_next)
+	player_gold = _read_float(config, "info", "gold", player_gold)
+	player_at = _read_float(config, "info", "at", player_at)
+	player_df = _read_float(config, "info", "df", player_df)
+	player_time = _read_float(config, "info", "time", player_time)
+	player_room = _read_string(config, "info", "room", player_room)
+
 	player_previous_name = player_name
 	player_previous_lv = player_lv
 	player_previous_time = player_time
 	player_previous_room = player_room
-	
-	var armor_id : StringName = config.get_value("info", "armor", "")
+
+	var armor_id : StringName = StringName(_read_string(config, "info", "armor", ""))
 	player_armor = ItemDB.new_instance(armor_id)
-	
-	var weapon_id : StringName = config.get_value("info", "weapon", "")
+
+	var weapon_id : StringName = StringName(_read_string(config, "info", "weapon", ""))
 	player_weapon = ItemDB.new_instance(weapon_id)
-	
+
+	# 按保存的槽位顺序重建并压缩到连续槽位；无效 ID 跳过，避免留下空洞导致容量计数与 UI 索引空间不一致。
 	for i : int in player_inventory.size() :
-		var id : StringName = config.get_value("inventory", str(i), "")
-		add_inventory(ItemDB.new_instance(id))
+		var id : StringName = StringName(_read_string(config, "inventory", str(i), ""))
+		if id != &"" :
+			var item : BaseItem = ItemDB.new_instance(id)
+			if item != null :
+				add_inventory(item)
 	
 	for i : int in player_box_inventory.size() :
-		var id : StringName = config.get_value("box_inventory", str(i), "")
-		add_box_inventory(ItemDB.new_instance(id))
+		var id : StringName = StringName(_read_string(config, "box_inventory", str(i), ""))
+		if id != &"" :
+			var item : BaseItem = ItemDB.new_instance(id)
+			if item != null :
+				add_box_inventory(item)
 	
 	for i : int in player_telephone.size() :
-		var id : StringName = config.get_value("telephone", str(i), "")
-		add_telephone(TelephoneDB.new_instance(id))
+		var id : StringName = StringName(_read_string(config, "telephone", str(i), ""))
+		if id != &"" :
+			var telephone : BaseTelephone = TelephoneDB.new_instance(id)
+			if telephone != null :
+				add_telephone(telephone)
+
+	_refresh_capacities()
 
 
 # Autoload 启动时：只有没有存档的新游戏才发放初始物品，避免每次启动都把
@@ -152,13 +218,13 @@ func _ready() -> void:
 
 # 仅当物品类型为 ARMOR 时设置防具；防御加成由 get_armor_def() 在需要时读取。
 func set_armor(item : BaseItem) -> void:
-	if item._get_type() == BaseItem.ITEMTYPE.ARMOR:
+	if is_instance_valid(item) and item._get_type() == BaseItem.ITEMTYPE.ARMOR:
 		player_armor = item
 
 
 # 仅当物品类型为 WEAPON 时设置武器。
 func set_weapon(item : BaseItem) -> void:
-	if item._get_type() == BaseItem.ITEMTYPE.WEAPON:
+	if is_instance_valid(item) and item._get_type() == BaseItem.ITEMTYPE.WEAPON:
 		player_weapon = item
 
 
@@ -179,117 +245,127 @@ func get_armor_def() -> float:
 # 返回武器显示名，没有有效武器时返回字符串 NONE。
 func get_weapon_name() -> String:
 	if is_instance_valid(player_weapon) :
-		return player_weapon._get_display_name()
+		return str(player_weapon._get_display_name())
 	return "NONE"
 
 
 # 返回防具显示名，没有有效防具时返回字符串 NONE。
 func get_armor_name() -> String:
 	if is_instance_valid(player_armor) :
-		return player_armor._get_display_name()
+		return str(player_armor._get_display_name())
 	return "NONE"
 
 
-# 按槽位覆盖物品栏中的物品。原判断使用 ind <= size()，边界允许等于长度，这里只加注释、保留原逻辑。
+# 按槽位覆盖物品栏中的物品；索引必须落在数组范围内。
 func set_inventory(ind : int, item : BaseItem) -> void:
-	if ind >= 0 and ind <= player_inventory.size() :
+	if ind >= 0 and ind < player_inventory.size() :
 		player_inventory[ind] = item
+		_refresh_capacities()
 
 
-# 按槽位覆盖电话列表中的对象，同样保留原代码的 ind <= size() 边界判断。
+# 按槽位覆盖电话列表中的对象。
 func set_telephone(ind : int, telephone : BaseTelephone) -> void:
-	if ind >= 0 and ind <= player_telephone.size() :
+	if ind >= 0 and ind < player_telephone.size() :
 		player_telephone[ind] = telephone
+		_refresh_capacities()
 
 
-# 扫描物品栏，找到第一个空槽后放入物品并增加已用容量计数；没有空槽时返回 FAILED。
+# 扫描物品栏，找到第一个空槽后放入物品；没有空槽时返回 FAILED。
 func add_inventory(item : BaseItem) -> Error:
 	if is_instance_valid(item) :
 		for slot : int in player_inventory.size() :
-			var i : BaseItem = player_inventory[slot]
-			
-			if !is_instance_valid(i) :
+			if !is_instance_valid(player_inventory[slot]) :
 				player_inventory[slot] = item
-				player_inventory_capacity += 1
+				_refresh_capacities()
 				return OK
-	
+
 	return FAILED
 
 
 # 按槽位覆盖箱子中的物品。
 func set_box_inventory(ind : int, item : BaseItem) -> void:
-	if ind >= 0 and ind <= player_box_inventory.size() :
+	if ind >= 0 and ind < player_box_inventory.size() :
 		player_box_inventory[ind] = item
+		_refresh_capacities()
 
 
-# 扫描箱子数组，找到第一个空槽后放入物品并增加容量计数；没有空槽时返回 FAILED。
+# 扫描箱子数组，找到第一个空槽后放入物品；没有空槽时返回 FAILED。
 func add_box_inventory(item : BaseItem) -> Error:
 	if is_instance_valid(item) :
 		for slot : int in player_box_inventory.size() :
-			var i : BaseItem = player_box_inventory[slot]
-			
-			if !is_instance_valid(i) :
+			if !is_instance_valid(player_box_inventory[slot]) :
 				player_box_inventory[slot] = item
-				player_box_inventory_capacity += 1
+				_refresh_capacities()
 				return OK
-	
+
 	return FAILED
 
 
-# 扫描电话列表，找到第一个空槽后放入电话并增加电话容量计数；没有空槽时返回 FAILED。
+# 扫描电话列表，找到第一个空槽后放入电话；没有空槽时返回 FAILED。
 func add_telephone(telephone : BaseTelephone) -> Error:
 	if is_instance_valid(telephone) :
 		for slot : int in player_telephone.size() :
-			var i : BaseTelephone = player_telephone[slot]
-			
-			if !is_instance_valid(i) :
+			if !is_instance_valid(player_telephone[slot]) :
 				player_telephone[slot] = telephone
-				player_telephone_capacity += 1
+				_refresh_capacities()
 				return OK
-	
+
 	return FAILED
 
 
-# 移除物品栏指定槽位，resize 回最大长度以保留空槽，并减少已用容量。函数名里的 form 是原代码拼写。
+# 移除物品栏指定槽位；槽位无效或为空时不改动容量。函数名里的 form 是原代码拼写。
 func remove_item_form_inventory(ind : int) -> void:
-	if ind >= 0 and ind <= player_inventory.size() :
+	if ind >= 0 and ind < player_inventory.size() and is_instance_valid(player_inventory[ind]) :
 		player_inventory.remove_at(ind)
 		player_inventory.resize(player_max_inventory_capacity)
-		player_inventory_capacity -= 1
+		_refresh_capacities()
 
 
-# 移除箱子指定槽位，resize 回最大长度，并减少箱子容量计数。
+# 按对象引用从物品栏移除物品（例如当前选中的消耗品），移除成功返回 true。
+func remove_inventory_item(item : BaseItem) -> bool:
+	if !is_instance_valid(item) :
+		return false
+	var index : int = player_inventory.find(item)
+	if index < 0 :
+		return false
+	remove_item_form_inventory(index)
+	return true
+
+
+# 移除箱子指定槽位，resize 回最大长度，并重新计算箱子容量计数。
 func remove_item_form_box(ind : int) -> void:
-	if ind >= 0 and ind <= player_box_inventory.size() :
+	if ind >= 0 and ind < player_box_inventory.size() and is_instance_valid(player_box_inventory[ind]) :
 		player_box_inventory.remove_at(ind)
 		player_box_inventory.resize(player_max_box_inventory_capacity)
-		player_box_inventory_capacity -= 1
+		_refresh_capacities()
 
 
-# 把物品栏中的物品移到箱子：要求箱子容量小于 10，先移除再添加。
+# 把物品栏中的物品移到箱子：要求箱子未满，先移除再添加。
 func move_item_form_inventory_to_box(ind : int) -> void:
-	if ind >= 0 and ind <= player_inventory.size() and player_box_inventory_capacity < 10 :
+	if ind >= 0 and ind < player_inventory.size() \
+		and player_box_inventory_capacity < player_max_box_inventory_capacity :
 		var i : BaseItem = player_inventory[ind]
 		if is_instance_valid(i) :
 			remove_item_form_inventory(ind)
 			add_box_inventory(i)
 
 
-# 把箱子中的物品移到物品栏：要求物品栏容量小于 8，先移除再添加。
+# 把箱子中的物品移到物品栏：要求物品栏未满，先移除再添加。
 func move_item_form_box_to_inventory(ind : int) -> void:
-	if ind >= 0 and ind <= player_box_inventory.size() and player_inventory_capacity < 8 :
+	if ind >= 0 and ind < player_box_inventory.size() \
+		and player_inventory_capacity < player_max_inventory_capacity :
 		var i : BaseItem = player_box_inventory[ind]
 		if is_instance_valid(i) :
 			remove_item_form_box(ind)
 			add_inventory(i)
 
 
-# 移除电话列表中指定槽位，resize 回最大电话数量并减少电话容量计数。
+# 移除电话列表中指定槽位，resize 回最大电话数量并重新计算电话容量计数。
 func remove_telephone_form_phone(ind : int) -> void:
-	if ind >= 0 and ind <= player_telephone.size() :
+	if ind >= 0 and ind < player_telephone.size() and is_instance_valid(player_telephone[ind]) :
 		player_telephone.remove_at(ind)
 		player_telephone.resize(player_max_telephone_capacity)
-		player_telephone_capacity -= 1
+		_refresh_capacities()
 
 
 # 用正则粗略判断 Script.source_code 中某个函数体是否为空（不是完整的 GDScript 语法分析）。
@@ -301,12 +377,12 @@ func is_function_empty(script : Script, function_name : String) -> bool:
 	return result != null
 
 
-# 全局输入：reload 载入场景，fullscreen 切换全屏。原代码 reload 分支同时调用 reload_current_scene() 和 change_scene_to_file(主场景)，两种行为都保留。
-func _input(event):
-	if Input.is_action_just_pressed("reload"):
+# 全局输入：reload 重新载入当前场景（调试），fullscreen 切换全屏。
+# 使用事件判断而不是按帧轮询，避免同一帧多个输入事件导致重复触发。
+func _input(event : InputEvent) -> void:
+	if event.is_action_pressed("reload") :
+		get_viewport().set_input_as_handled()
 		get_tree().reload_current_scene()
-		var main_scene_path : String = \
-			ProjectSettings.get_setting("application/run/main_scene")
-		get_tree().change_scene_to_file(main_scene_path)
-	if Input.is_action_just_pressed("fullscreen"):
+	elif event.is_action_pressed("fullscreen") :
+		get_viewport().set_input_as_handled()
 		is_fullscreen = not is_fullscreen

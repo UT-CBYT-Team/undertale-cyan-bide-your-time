@@ -2,12 +2,12 @@
 
 [ext_resource type="Script" uid="uid://biha1g8okaxen" path="res://Scenes/Battle/Battles/EncounterLumi/encounter_lumi.gd" id="1_encounter"]
 [ext_resource type="Texture2D" uid="uid://7swd61xywaxd" path="res://Assets/Sprites/Battle/Backgrounds/lumi_starry_bg.png" id="2_bg"]
-[ext_resource type="PackedScene" path="res://Scenes/Battle/Enemy/Lumi/lumi_enemy.tscn" id="3_enemy"]
+[ext_resource type="PackedScene" uid="uid://djbcrpt16mr1l" path="res://Scenes/Battle/Enemy/Lumi/lumi_enemy.tscn" id="3_enemy"]
 [ext_resource type="PackedScene" uid="uid://tvhhad73mxnr" path="res://Scenes/Battle/Button/battle_button.tscn" id="4_button"]
 [ext_resource type="PackedScene" uid="uid://jspxs824deg3" path="res://Scenes/Battle/UI/battle_ui.tscn" id="5_ui"]
 [ext_resource type="PackedScene" uid="uid://ck6moe5vaic1y" path="res://Scenes/Battle/Arena/battle_arena.tscn" id="6_arena"]
 [ext_resource type="PackedScene" uid="uid://de2ct1c0cwrn3" path="res://Scenes/Battle/PlayerSoul/PlayerSoulRed/battle_player_soul_red.tscn" id="7_soul"]
-[ext_resource type="PackedScene" path="res://Scenes/Battle/Turns/LumiTurn/lumi_turn.tscn" id="8_turn"]
+[ext_resource type="PackedScene" uid="uid://b2x2xe8bqqkdv" path="res://Scenes/Battle/Turns/LumiTurn/lumi_turn.tscn" id="8_turn"]
 [ext_resource type="PackedScene" uid="uid://wske42bao1oo" path="res://Scenes/Battle/Menu/battle_menu.tscn" id="9_menu"]
 [ext_resource type="PackedScene" uid="uid://j2pf0c5uiiy5" path="res://Scenes/Battle/Camera/battle_camera.tscn" id="10_camera"]
 [ext_resource type="PackedScene" uid="uid://b3hdtxqrrbnl0" path="res://Scenes/Battle/Dialog/battle_dialog.tscn" id="11_dialog"]
@@ -43,7 +43,7 @@ position = Vector2(320, 320)
 [node name="BattlePlayerSoulRed" parent="." unique_id=298683444 instance=ExtResource("7_soul")]
 position = Vector2(48, 454)
 default_damage = 3.0
-hit_invincibility_frames = 36
+hit_invincibility_time = 0.6
 can_move = false
 
 [node name="LumiTurnRain" parent="." unique_id=642699265 instance=ExtResource("8_turn")]

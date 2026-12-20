@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schemas/repo-standard.schema.json",
+  "title": "仓库标准声明（Repo Standard v1）",
+  "description": "约束仓库的 About 元数据、README 语言、文档站与 GitHub Actions 声明；作为仓库治理检查的唯一结构化事实源，与 README、工作流和 GitHub 实际元数据共同核对。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "repository",
+    "visibility",
+    "category",
+    "description",
+    "topics",
+    "homepage",
+    "license",
+    "readme",
+    "docsSite",
+    "workflows"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "仓库标准声明版本号，当前固定为 1.0.0。"
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+      "description": "仓库全名（owner/repo）。"
+    },
+    "visibility": {
+      "type": "string",
+      "enum": ["public", "private"],
+      "description": "仓库可见性；公开仓库适用更严格的双语、许可与文档站约束。"
+    },
+    "category": {
+      "type": "string",
+      "enum": ["app", "framework", "spec", "plugin", "library", "docs", "infra", "template", "profile"],
+      "description": "仓库类型，用于选择模板与检查规则。"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 160,
+      "pattern": "^[^\\r\\n]*$",
+      "description": "GitHub About 仓库说明：单行功能描述，8–160 字符，不含换行。"
+    },
+    "topics": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 4,
+      "maxItems": 10,
+      "items": { "$ref": "#/$defs/topic" },
+      "description": "GitHub Topics：4–10 个英文小写 kebab-case 标签，去重。"
+    },
+    "homepage": {
+      "anyOf": [
+        {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "description": "HTTPS 站点地址。"
+        },
+        { "type": "null" }
+      ],
+      "description": "仓库主页或文档站 HTTPS 地址；存在文档站时不得为空。"
+    },
+    "license": {
+      "type": "string",
+      "enum": [
+        "AGPL-3.0-only",
+        "AGPL-3.0-or-later",
+        "Apache-2.0",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "CC0-1.0",
+        "CC-BY-4.0",
+        "CC-BY-SA-4.0",
+        "CC-BY-NC-4.0",
+        "GPL-2.0-only",
+        "GPL-3.0-only",
+        "ISC",
+        "LGPL-3.0-only",
+        "MIT",
+        "MPL-2.0",
+        "PolyForm-Noncommercial-1.0.0",
+        "Unlicense",
+        "UNLICENSED",
+        "Other"
+      ],
+      "description": "仓库主许可标识（代码与素材许可不同时，以代码主许可登记并在 README 中分别说明）；公开仓库不得为 UNLICENSED。"
+    },
+    "readme": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primary", "languages"],
+      "description": "README 语言声明：主语言文件为 README.md，其余语言为 README.<语言>.md；公开仓库必须同时提供中文与英文。",
+      "properties": {
+        "primary": {
+          "type": "string",
+          "enum": ["zh-CN", "en"],
+          "description": "主 README 语言；必须包含在 languages 中。"
+        },
+        "languages": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "items": { "type": "string", "enum": ["zh-CN", "en"] },
+          "description": "仓库提供的 README 语言列表。"
+        }
+      }
+    },
+    "docsSite": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path", "url"],
+          "description": "独立文档站声明（模板默认使用 VitePress）。",
+          "properties": {
+            "path": {
+              "type": "string",
+              "const": "docs-site",
+              "description": "文档站目录固定为仓库根下的 docs-site。"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "pattern": "^https://",
+              "description": "文档站公开访问地址。"
+            }
+          }
+        }
+      ],
+      "description": "独立文档站配置；没有文档站时为 null。"
+    },
+    "workflows": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ci"],
+      "description": "仓库工作流声明；路径必须位于 .github/workflows 下。",
+      "properties": {
+        "ci": { "$ref": "#/$defs/workflowPath" },
+        "docsPages": {
+          "anyOf": [
+            { "$ref": "#/$defs/workflowPath" },
+            { "type": "null" }
+          ],
+          "description": "文档站部署工作流；存在 docsSite 时不得为 null。"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "topic": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 50,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "GitHub Topic：仅小写字母、数字与连字符，且不以连字符开头或结尾。"
+    },
+    "workflowPath": {
+      "type": "string",
+      "pattern": "^\\.github/workflows/[A-Za-z0-9._-]+\\.ya?ml$",
+      "description": "工作流文件相对路径。"
+    }
+  },
+  "x-invariants": [
+    {
+      "id": "INV-REPO-001",
+      "rule": "docsSite != null => homepage != null",
+      "description": "存在文档站时必须在 About 中填写 homepage，避免文档入口缺失。"
+    },
+    {
+      "id": "INV-REPO-002",
+      "rule": "docsSite != null => workflows.docsPages != null",
+      "description": "存在文档站时必须声明对应的文档站部署工作流。"
+    },
+    {
+      "id": "INV-REPO-003",
+      "rule": "visibility == 'public' => license != 'UNLICENSED'",
+      "description": "公开仓库必须具有明确的许可，不能标记为 UNLICENSED。"
+    },
+    {
+      "id": "INV-REPO-004",
+      "rule": "readme.primary in readme.languages",
+      "description": "README 主语言必须出现在声明的语言列表中，确保主 README 有对应文件。"
+    },
+    {
+      "id": "INV-REPO-005",
+      "rule": "visibility == 'public' => 'zh-CN' in readme.languages && 'en' in readme.languages",
+      "description": "公开仓库必须同时提供中文与英文 README，并保持双语同步。"
+    }
+  ],
+  "x-error-codes": [
+    {
+      "code": "REPO_HOMEPAGE_MISSING_FOR_DOCS",
+      "description": "存在 docsSite 但未填写 homepage。"
+    },
+    {
+      "code": "REPO_DOCS_PUBLISH_WORKFLOW_MISSING",
+      "description": "存在 docsSite 但未声明 workflows.docsPages。"
+    },
+    {
+      "code": "REPO_PUBLIC_LICENSE_REQUIRED",
+      "description": "公开仓库的 license 为 UNLICENSED。"
+    },
+    {
+      "code": "REPO_README_PRIMARY_NOT_LISTED",
+      "description": "README 主语言未出现在 readme.languages 中。"
+    },
+    {
+      "code": "REPO_README_BILINGUAL_REQUIRED",
+      "description": "公开仓库的 README 语言列表未同时包含 zh-CN 与 en。"
+    }
+  ]
+}

@@ -53,7 +53,7 @@ func after_dealing_damage(mode)
 func enemy_action_dialog(_slot)
 
 
-# 抽象钩子：玩家在 ITEM 菜单确认物品后调用，参数为物品名。
+# 抽象钩子：玩家在 ITEM 菜单确认物品后调用，参数为选中的 BaseItem（也兼容外部传入显示名）。
 @abstract
 func item_dialog(_slot)
 
@@ -66,6 +66,11 @@ func after_choosing_spare(can_spare)
 # 抽象钩子：玩家在 MERCY 菜单选择逃跑后调用。
 @abstract
 func after_choosing_flee()
+
+
+# 判断敌人索引是否有效且对象仍然存在。
+func _has_enemy(ind : int) -> bool:
+	return ind >= 0 and ind < enemies.size() and is_instance_valid(enemies[ind])
 
 
 # 转发到 menu.new_slice_animation()；menu 无效时返回 null。
@@ -90,63 +95,73 @@ func get_enemy_choice() -> int:
 	return menu.select
 
 
-# 按 get_enemy_choice() 返回当前敌人对象；enemies 为空时返回 null。
+# 按 get_enemy_choice() 返回当前敌人对象；enemies 为空或索引无效时返回 null。
 func get_targeted_enemy() -> BattleEnemy:
 	if enemies.is_empty() :
-		return
-	return enemies[get_enemy_choice()]
+		return null
+	var index : int = get_enemy_choice()
+	if !_has_enemy(index) :
+		return null
+	return enemies[index]
 
 
 # 返回指定索引敌人的显示名；对象无效时返回空字符串。
-func get_enemy_name(ind) -> String:
-	if !is_instance_valid(enemies[ind]) :
+func get_enemy_name(ind : int) -> String:
+	if !_has_enemy(ind) :
 		return ""
 	return enemies[ind].enemy_name
 
 
-# 原代码意图返回指定敌人的最大 HP，但访问的是 enemies[ind].maxhp；BattleEnemy 实际导出的字段名是 enemy_maxhp，这里只加注释不改代码。
-func get_enemy_maxhp(ind) -> float:
-	if !is_instance_valid(enemies[ind]) :
+# 返回指定敌人的最大 HP；对象无效时返回 0.0。
+func get_enemy_maxhp(ind : int) -> float:
+	if !_has_enemy(ind) :
 		return 0.0
-	return enemies[ind].maxhp
+	return enemies[ind].enemy_maxhp
 
 
-# 原代码意图返回指定敌人的当前 HP，但访问的是 enemies[ind].hp；BattleEnemy 实际导出的字段名是 enemy_hp，这里只加注释不改代码。
-func get_enemy_hp(ind) -> float:
-	if !is_instance_valid(enemies[ind]) :
+# 返回指定敌人的当前 HP；对象无效时返回 0.0。
+func get_enemy_hp(ind : int) -> float:
+	if !_has_enemy(ind) :
 		return 0.0
-	return enemies[ind].hp
+	return enemies[ind].enemy_hp
 
 
 # 返回指定敌人的行动名数组，对象无效时返回空数组。
-func get_enemy_action_array(ind) -> Array:
-	if !is_instance_valid(enemies[ind]) :
+func get_enemy_action_array(ind : int) -> Array:
+	if !_has_enemy(ind) :
 		return []
 	return enemies[ind].enemy_action
 
 
 # 返回指定敌人的行动名数量，对象无效时返回 0。
-func get_enemy_action_array_size(ind) -> int:
-	if !is_instance_valid(enemies[ind]) :
+func get_enemy_action_array_size(ind : int) -> int:
+	if !_has_enemy(ind) :
 		return 0
 	return enemies[ind].enemy_action.size()
 
 
-# 返回指定敌人、指定索引的行动名；敌人对象无效或行动列表为空时返回空字符串。
-func get_enemy_action(enemy_ind, action_ind) -> String:
-	if !is_instance_valid(enemies[enemy_ind]) or enemies[enemy_ind].enemy_action.is_empty():
+# 返回指定敌人、指定索引的行动名；敌人对象无效或行动列表为空/索引越界时返回空字符串。
+func get_enemy_action(enemy_ind : int, action_ind : int) -> String:
+	if !_has_enemy(enemy_ind) :
 		return ""
-	return enemies[enemy_ind].enemy_action[action_ind]
+	var actions : Array[String] = enemies[enemy_ind].enemy_action
+	if action_ind < 0 or action_ind >= actions.size() :
+		return ""
+	return actions[action_ind]
 
 
-# 读取 menu._action_slot，即 ACT 菜单确认时记录的动作名。
+# 读取 menu._action_slot，即 ACT 菜单确认时记录的动作名；menu 无效时返回空字符串。
 func get_target_enemy_action() -> String:
-	return menu._action_slot
+	if !is_instance_valid(menu) :
+		return ""
+	return str(menu._action_slot)
 
 
-# 读取 menu._item_slot，即 ITEM 菜单确认时记录的物品名。
+# 读取 menu._item_slot，即 ITEM 菜单确认时记录的物品名；menu 无效时返回空字符串。
 func get_target_item() -> String:
-	return menu._item_slot
+	if !is_instance_valid(menu) :
+		return ""
+	return str(menu._item_slot)
 
 
 # 读取 menu.attack_accuracy（瞄准阶段计算的命中率），menu 无效时为 0。

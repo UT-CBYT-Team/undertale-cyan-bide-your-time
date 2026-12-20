@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=5 format=3 uid="uid://crf5lhprtymms"]
 
 [ext_resource type="Script" uid="uid://chu62i5jvh8ti" path="res://Scenes/Battle/Bullets/LumiBullet/lumi_bullet.gd" id="1_bullet"]
 [ext_resource type="Texture2D" uid="uid://o3e88hnptx5a" path="res://Assets/Sprites/Battle/Bullets/Lumi/lumi_star.png" id="2_star"]

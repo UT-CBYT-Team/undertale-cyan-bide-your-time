@@ -27,6 +27,8 @@ signal dialog_finished
 
 var dialog_list : Array[String] = []
 var started : bool = false
+# 对话代次：用于丢弃上一次结束等待期间到达的过期回调。
+var _dialog_token : int = 0
 
 
 # 已启动且打字机完成时，confirm 会进入下一条或结束对话。
@@ -47,25 +49,37 @@ func dialog_add(msg : String) -> void:
 
 # 设置状态为 EnemyDialog，显示面板并播放第一条文本。
 func dialog_start() -> void:
+	_dialog_token += 1
 	BattleData.set_button_state("EnemyDialog")
 	visible = true
 	started = true
+	if dialog_list.is_empty() :
+		dialog_end()
+		return
 	_goto_next()
 
 
-# 隐藏面板，等待 0.025 秒后清除标记并发出 dialog_finished。
+# 立即隐藏面板、标记已结束，等待 0.025 秒后发出 dialog_finished；重复调用和期间重新开始的对话不会重复发出信号。
 func dialog_end() -> void:
-	visible = false
-	await get_tree().create_timer(0.025).timeout
+	if !started and !visible :
+		return
 	started = false
+	visible = false
+	var token : int = _dialog_token
+	await get_tree().create_timer(0.025).timeout
+	if !is_inside_tree() or token != _dialog_token :
+		return
 	dialog_finished.emit()
 
 
 # 取出队首文本并交给 typer.restart()。
 func _goto_next() -> void:
+	if dialog_list.is_empty() :
+		dialog_end()
+		return
 	var _next_msg : String = dialog_list.pop_front()
 	typer.restart(_next_msg)
-	
+
 
 # 直接设置 control 节点的位置（用于外部微调打字机区域）。
 func set_typer_position(pos : Vector2) -> void:

@@ -1,0 +1,29 @@
+{
+  "input": {
+    "schemaVersion": "1.0.0",
+    "repository": "example-org/private-tool",
+    "visibility": "private",
+    "category": "library",
+    "description": "私有工具示例：README 主语言未出现在声明的语言列表中。",
+    "topics": [
+      "library",
+      "internal",
+      "json-schema",
+      "tooling"
+    ],
+    "homepage": null,
+    "license": "Apache-2.0",
+    "readme": {
+      "primary": "en",
+      "languages": [
+        "zh-CN"
+      ]
+    },
+    "docsSite": null,
+    "workflows": {
+      "ci": ".github/workflows/ci.yml",
+      "docsPages": null
+    }
+  },
+  "expectedErrorCode": "REPO_README_PRIMARY_NOT_LISTED"
+}

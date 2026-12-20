@@ -74,7 +74,7 @@ func is_attacking() -> void:
 func damage_popup() -> void:
 	if _battle_over :
 		return
-	var accuracy : float = clampf(get_attack_accuracy(), 0.0, 2.0)
+	var accuracy : float = clampf(get_attack_accuracy(), 0.0, 1.0)
 	var base_damage : float = GameData.player_at + GameData.get_weapon_atk()
 	_pending_damage = maxi(1, int(round(base_damage * accuracy)))
 	# 原版风格伤害数字：像素字图集直接盖在敌人身上；同时让敌人闪红，
@@ -181,31 +181,40 @@ func enemy_action_dialog(_slot) -> void:
 	_show_player_dialog(lines, Callable(self, "_begin_enemy_phase"))
 
 
-# ITEM 菜单确认后调用；_slot 是选中的物品显示名。
+# ITEM 菜单确认后调用；_slot 是选中的 BaseItem（兼容显示名回退查找）。
 func item_dialog(_slot) -> void:
 	if _battle_over :
 		return
-	var item_name : String = str(_slot)
+	# 菜单会传入选中的 BaseItem；同时兼容外部调用传入显示名（按名称查找第一件）。
+	var item : BaseItem = null
 	var item_index : int = -1
-	for i : int in GameData.player_inventory.size() :
-		var candidate : BaseItem = GameData.player_inventory[i]
-		if is_instance_valid(candidate) and str(candidate._get_display_name()) == item_name :
-			item_index = i
-			break
+	var item_name : String = ""
+	if _slot is BaseItem :
+		item = _slot as BaseItem
+		if is_instance_valid(item) :
+			item_index = GameData.player_inventory.find(item)
+			item_name = str(item._get_display_name())
+	else :
+		item_name = str(_slot)
+		for i : int in GameData.player_inventory.size() :
+			var candidate : BaseItem = GameData.player_inventory[i]
+			if is_instance_valid(candidate) and str(candidate._get_display_name()) == item_name :
+				item = candidate
+				item_index = i
+				break
 	var lines : Array[String] = []
-	if item_index == -1 :
+	if item_index == -1 or !is_instance_valid(item) :
 		lines = ["[*]你摸了摸口袋，却没有找到它。"]
 	else :
-		var item : BaseItem = GameData.player_inventory[item_index]
-		# 真正的效果在物品自己的 _used() 里：恢复 HP、移除物品、生成 used_text。
+		# 物品的 _used() 只结算效果并写入 used_text；是否移除由战斗入口统一按对象引用处理。
 		item._used(item_index)
 		if item.used_text.is_empty() :
 			lines = ["[*]你使用了" + item_name + "。"]
 		else :
 			for line in item.used_text :
 				lines.append(str(line))
+			GameData.remove_inventory_item(item)
 	_show_player_dialog(lines, Callable(self, "_begin_enemy_phase"))
-
 
 # MERCY -> Spare 后调用；can_spare 是 BattleMenu.load_mercy() 计算出的“是否有
 # 任意敌人可饶恕”。本例只有一个敌人，所以直接用它作为唯一条件。

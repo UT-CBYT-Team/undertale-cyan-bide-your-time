@@ -2,7 +2,7 @@
 # 文件：Scenes/Battle/Button/battle_button.gd
 # 作用：战斗主菜单四个按钮（FIGHT / ACT / ITEM / MERCY）的输入与高亮控制。
 # 读码提示：select 为 1..4；只有 BattleData.state 为 Player 且 button_state 为 Button 时才响应左右与确认。
-# 读码提示：no_item 只用于切换物品按钮的图标帧，不直接拦截确认。
+# 读码提示：no_item 用于切换物品按钮的图标帧；物品栏为空时会拦截进入 ITEM 子菜单。
 # ============================================================================
 #
 extends Node2D
@@ -29,15 +29,13 @@ var no_item : int = 0
 
 
 # 每帧根据物品栏是否有物品更新 no_item，并刷新选中动画与按钮精灵帧。
-func _process(delta: float) -> void:
-	_select_animation()
-	_sprite_animation()
-	
-	
+func _process(_delta: float) -> void:
 	if GameData.player_inventory_capacity > 0 :
 		no_item = 0
 	else:
 		no_item = 1
+	_select_animation()
+	_sprite_animation()
 
 
 # 仅在 Player + Button 状态处理左右切换和循环；confirm 时设置对应子状态：1/2 进入 EnemyChoice，3 调 menu.item_load() 后进 ItemChoice，4 调 menu.load_mercy() 后进 MercyChoice。
@@ -55,6 +53,9 @@ func _select_animation() -> void:
 			if select > 4 :
 				select = 1
 		elif Input.is_action_just_pressed("confirm"):
+			# 物品栏为空时禁止进入 ITEM 子菜单，避免空白面板消耗回合。
+			if select == 3 and GameData.player_inventory_capacity <= 0 :
+				return
 			GlobalSoundPlayer.play_sound(SND_CONFIRM)
 			match select :
 				1:

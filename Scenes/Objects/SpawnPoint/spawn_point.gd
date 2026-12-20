@@ -27,4 +27,6 @@ func _ready() -> void:
 			player_character = nodes[0]
 		
 		player_character.global_position = global_position
-		
+		# 出生点编号只对本次进入生效，定位后复位，避免后续场景切换误匹配。
+		SceneManager.spawn_id = -1
+

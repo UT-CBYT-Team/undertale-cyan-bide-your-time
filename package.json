@@ -1,0 +1,18 @@
+{
+  "name": "undertale-cyan-bide-your-time",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.6.0",
+  "description": "《静待佳机》仓库标准自动校验工具集",
+  "scripts": {
+    "check:schemas": "node tools/check-schemas.mjs",
+    "check:readme": "node tools/check-readme.mjs",
+    "check:actions": "node tools/check-actions.mjs",
+    "check": "pnpm run check:schemas && pnpm run check:readme && pnpm run check:actions"
+  },
+  "devDependencies": {
+    "ajv": "8.18.0",
+    "ajv-formats": "3.0.1",
+    "yaml": "2.8.3"
+  }
+}

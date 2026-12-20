@@ -5,8 +5,10 @@
 # ============================================================================
 extends Battle
 
-const RETURN_SCENE_PATH : String = "res://Scenes/Rooms/RoomTest1/room_test_1.tscn"
 const TITLE_SCENE_PATH : String = "res://Scenes/Menu/menu.tscn"
+# 战斗结束后返回的大地图场景；放到别的房间时在检查器里修改。
+@export_file("*.tscn") var return_scene_path : String = \
+	"res://Scenes/Rooms/RoomTest1/room_test_1.tscn"
 
 #受击动画所需素材
 @onready var sprite_2d: Sprite2D = $Bamboo/Sprite2D
@@ -63,9 +65,9 @@ func _ready() -> void:
 		return
 	# 旧对象已离场、移了位置或上一场已经用过／退回，这次重新发放。
 	_grant_sample_item()
-	await get_tree().create_timer(1).timeout
+	# 直接同步最终的开场白，避免延迟改写导致菜单已缓存旧文本。
 	display_name = "[*]竹子的清香在空气中进发"
-	
+
 
 
 func _grant_sample_item() -> void:
@@ -94,6 +96,8 @@ func is_about_to_attack() -> void:
 	for i in range(0,50):
 		tween.tween_property(sprite_2d, "position:y", base_y + randf_range(-5, 5), 0.02)
 	await get_tree().create_timer(1).timeout
+	if _battle_over or !is_inside_tree() or !is_instance_valid(sprite_2d):
+		return
 	sprite_2d.position = Vector2(0,0)
 	sprite_2d.texture = BAMBOO_IDLE
 
@@ -106,8 +110,8 @@ func damage_popup() -> void:
 	if _battle_over:
 		return
 
-	# get_attack_accuracy() 是菜单根据判定条算出的倍率；原版伤害显示使用像素字图集。
-	var accuracy : float = clampf(get_attack_accuracy(), 0.0, 2.0)
+	# get_attack_accuracy() 是菜单根据判定条算出的倍率（越靠近中心越高，0..1）；原版伤害显示使用像素字图集。
+	var accuracy : float = clampf(get_attack_accuracy(), 0.0, 1.0)
 	var base_damage : float = GameData.player_at + GameData.get_weapon_atk()
 	_pending_damage = maxi(1, int(round(base_damage * accuracy)))
 
@@ -197,24 +201,35 @@ func _refresh_mercy_label() -> void:
 func item_dialog(_slot) -> void:
 	if _battle_over:
 		return
-	# 菜单传进来的是显示名称；按实际槽位取对象，同名时优先当前用到的试用实例。
-	var item_name : String = str(_slot)
+	# 菜单会传入选中的 BaseItem；同时兼容外部调用传入显示名（按名称查找）。
+	var item : BaseItem = null
 	var item_index : int = -1
-	var fallback_index : int = -1
-	for i : int in GameData.player_inventory_capacity:
-		var candidate : BaseItem = GameData.player_inventory[i]
-		if candidate == null or str(candidate._get_display_name()) != item_name:
-			continue
-		if is_instance_valid(_sample_item) and candidate == _sample_item:
-			item_index = i
-			break
-		if fallback_index < 0:
-			fallback_index = i
-	if item_index < 0:
-		item_index = fallback_index
-	var lines : Array[String] = ["[*]你摸了摸口袋，却没有找到它。"]
-	if item_index >= 0:
-		var item : BaseItem = GameData.player_inventory[item_index]
+	var item_name : String = ""
+	if _slot is BaseItem:
+		item = _slot as BaseItem
+		if is_instance_valid(item):
+			item_index = GameData.player_inventory.find(item)
+			item_name = str(item._get_display_name())
+	else:
+		item_name = str(_slot)
+		var fallback_index : int = -1
+		for i : int in GameData.player_inventory.size():
+			var candidate : BaseItem = GameData.player_inventory[i]
+			if !is_instance_valid(candidate) or str(candidate._get_display_name()) != item_name:
+				continue
+			if is_instance_valid(_sample_item) and candidate == _sample_item:
+				item_index = i
+				break
+			if fallback_index < 0:
+				fallback_index = i
+		if item_index < 0:
+			item_index = fallback_index
+		if item_index >= 0:
+			item = GameData.player_inventory[item_index]
+	var lines : Array[String] = []
+	if item_index < 0 or !is_instance_valid(item):
+		lines = ["[*]你摸了摸口袋，却没有找到它。"]
+	else:
 		item._used(item_index)
 		if is_instance_valid(_sample_item) and item == _sample_item:
 			_sample_used = true
@@ -223,11 +238,12 @@ func item_dialog(_slot) -> void:
 		else:
 			for line : String in item.used_text:
 				lines.append(line)
-		GameData.remove_item_form_inventory(item_index)
+		# 物品自身不再修改背包；由战斗入口统一在产生使用文本后按对象引用移除，避免双扣或误删左移后的物品。
+		if not item.used_text.is_empty():
+			GameData.remove_inventory_item(item)
 		GlobalSoundPlayer.play_sound(preload("res://Assets/Sounds/heal.wav"))
 	# 沿用本场原有流程：显示使用结果后再进入敌方回合。
 	_show_player_dialog(lines, Callable(self, "_begin_enemy_phase"))
-
 
 func after_choosing_spare(can_spare) -> void:
 	if _battle_over:
@@ -349,8 +365,10 @@ func _clear_all_bullets() -> void:
 func _return_to_overworld() -> void:
 	# 胜利、饶恕和逃跑仍走原来的回图流程；只清理这场的示例物品。
 	_settle_sample_item()
-	# 如果你把战斗放到别的房间，记得改 RETURN_SCENE_PATH。
-	SceneManager.goto_scene_path(RETURN_SCENE_PATH)
+	var path : String = return_scene_path
+	if path.is_empty() :
+		path = "res://Scenes/Rooms/RoomTest1/room_test_1.tscn"
+	SceneManager.goto_scene_path(path)
 
 
 func _leave_after_death() -> void:

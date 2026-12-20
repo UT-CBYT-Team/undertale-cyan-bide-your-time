@@ -62,3 +62,14 @@ func hide_save_ui() -> void:
 # 返回存档点面板是否可见。
 func save_visible() -> bool:
 	return save_ui.visible
+
+
+# 切场景前复位所有探索 UI：隐藏菜单/箱子/存档面板并清除菜单选择状态，避免旧场景的面板状态残留到新场景。
+func reset_for_scene_change() -> void:
+	if is_instance_valid(menu_ui) :
+		menu_ui.ui_hide()
+		menu_ui.selected = false
+	if is_instance_valid(box_ui) :
+		box_ui.ui_hide()
+	if is_instance_valid(save_ui) :
+		save_ui.ui_hide()

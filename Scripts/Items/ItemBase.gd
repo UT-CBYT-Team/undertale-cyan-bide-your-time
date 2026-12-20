@@ -2,6 +2,7 @@
 # 文件：Scripts/Items/ItemBase.gd
 # 作用：物品基类（class_name：BaseItem，@abstract，RefCounted）。
 # 读码提示：子类实现显示名和 ID，并按需重写 _get_type / _get_value 以及 _used / _info / _drop 来填充对应文本。
+# 读码提示：_used / _info / _drop 只负责结算效果与文本，不直接改动背包；是否消耗由各使用入口根据文本/规则统一判断。
 # 读码提示：物品是 RefCounted 对象，不保存在节点树中。
 # ============================================================================
 #
@@ -49,32 +50,53 @@ func get_item_data() -> Dictionary:
 
 # effects 填恢复 HP 的数值，例如 [5.0]；不填或为 null 时沿用旧物品实现。
 # 结算效果后保留当前物品的 used_text；扣除物品由使用入口负责。
-func _used(slot: int) -> void:
-	var effects = get_item_data().get("effects")
+func _used(_slot: int) -> void:
+	var data : Dictionary = get_item_data()
+	var effects = data.get("effects")
 	if effects == null:
 		return
-	var lines : Array[String] = used_text.duplicate()
+	var lines : Array[String] = _text_lines(used_text)
+	if lines.is_empty():
+		lines = _text_lines(data.get("used_text"))
 	for effect in effects:
 		if typeof(effect) not in [TYPE_INT, TYPE_FLOAT]:
 			continue
 		GameData.player_hp = clampf(
 			GameData.player_hp + maxf(0.0, float(effect)), 0.0, GameData.player_maxhp
 		)
+	if lines.is_empty():
+		lines = ["[*]你使用了" + str(_get_display_name()) + "。"]
 	used_text = lines
+
+
+# 把数组或 PackedStringArray 形式的文本转换成 Array[String]，忽略无效值。
+func _text_lines(value: Variant) -> Array[String]:
+	var lines : Array[String] = []
+	if value is Array or value is PackedStringArray:
+		for line in value:
+			lines.append(str(line))
+	return lines
 
 
 # 使用物品的默认实现：空操作；子类可记录 used_text 并修改物品栏。
 # （已由上面的效果或旧钩子实现）
 
 
-# 查看物品的默认实现：空操作；子类可填充 info_text。
+# 查看物品的默认实现：从资料中读取 info_text；没有资料文本时保持为空。
 func _info(_slot : int) -> void:
-	pass
+	if not info_text.is_empty():
+		return
+	info_text = _text_lines(get_item_data().get("info_text"))
 
 
-# 丢弃物品的默认实现：空操作；子类可填充 drop_text 并移除物品。
+# 丢弃物品的默认实现：从资料中读取 drop_text，没有时生成通用文本。
+# 背包扣除由使用入口负责。
 func _drop(_slot : int) -> void:
-	pass
+	if not drop_text.is_empty():
+		return
+	drop_text = _text_lines(get_item_data().get("drop_text"))
+	if drop_text.is_empty():
+		drop_text = ["[*]你丢掉了" + str(_get_display_name()) + "。"]
 
 
 # 返回物品类型，默认 NORMAL；武器/防具子类重写为 WEAPON/ARMOR。

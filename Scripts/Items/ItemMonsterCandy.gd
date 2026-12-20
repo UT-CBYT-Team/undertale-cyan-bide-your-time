@@ -20,5 +20,8 @@ func _get_id() -> StringName:
 	return "item:monster_candy"
 
 
+# 基础资料（ID、类别、装备数值）来自 BaseItem，文本与 effects 由 DATA 覆盖。
 func get_item_data() -> Dictionary:
-	return DATA
+	var data : Dictionary = super.get_item_data()
+	data.merge(DATA, true)
+	return data

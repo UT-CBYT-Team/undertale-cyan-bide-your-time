@@ -1,0 +1,166 @@
+#!/usr/bin/env bash
+# ============================================================================
+# 文件：tools/ci/package_linux.sh
+# 作用：将 Linux 导出产物打包为 AppImage、deb 与 rpm。
+# 用法：package_linux.sh <version> <binary> <output-dir>
+# 环境变量：GODOT_BIN（用于将 icon.svg 渲染为 PNG，默认 godot）
+# ============================================================================
+set -euo pipefail
+
+VERSION="${1:?缺少版本号}"
+BIN="${2:?缺少 Linux 可执行文件路径}"
+OUTDIR="${3:?缺少输出目录}"
+GODOT_BIN="${GODOT_BIN:-godot}"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+
+APP_ID="cyan-bide-your-time"
+MAINTAINER="UT-CBYT-Team <295488275+CyberNova2333@users.noreply.github.com>"
+SUMMARY="Undertale fan game - Cyan Bide Your Time"
+DESCRIPTION="《静待佳机》（Cyan Bide Your Time）是一款基于 Godot 4.8 与 GDScript 的《Undertale》同人游戏。"
+APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
+APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+APPIMAGE_RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+APPIMAGE_RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+
+if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+    echo "非法版本号：$VERSION" >&2
+    exit 1
+fi
+if [ ! -x "$BIN" ]; then
+    echo "可执行文件不存在或不可执行：$BIN" >&2
+    exit 1
+fi
+mkdir -p "$OUTDIR"
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+# 1) 用 Godot 无头模式将工程图标渲染为 256x256 PNG；图标路径从 project.godot 的 config/icon 读取
+ICON_REL=$(sed -n 's/^config\/icon="res:\/\/\(.*\)"$/\1/p' "$REPO_ROOT/project.godot" | head -n 1)
+ICON_PATH="$REPO_ROOT/${ICON_REL:-icon.svg}"
+if [ ! -f "$ICON_PATH" ]; then
+    echo "图标文件不存在：$ICON_PATH" >&2
+    exit 1
+fi
+mkdir -p "$WORK/iconproj"
+"$GODOT_BIN" --headless --path "$WORK/iconproj" --script "$REPO_ROOT/tools/ci/render_icon.gd" -- \
+    "$ICON_PATH" "$WORK/icon.png" >/dev/null 2>&1
+if [ ! -s "$WORK/icon.png" ]; then
+    echo "图标渲染失败" >&2
+    exit 1
+fi
+
+# 2) 生成 Freedesktop .desktop 文件
+cat > "$WORK/$APP_ID.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=静待佳机
+Name[en]=Cyan Bide Your Time
+Comment=《Undertale》同人游戏
+Comment[en]=Undertale fan game
+Exec=$APP_ID
+Icon=$APP_ID
+Terminal=false
+Categories=Game;
+StartupWMClass=$APP_ID
+EOF
+
+copy_docs() {
+    mkdir -p "$1"
+    cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/LICENSE-ASSETS" "$REPO_ROOT/README.md" "$REPO_ROOT/FAN_CONTENT_POLICY.md" "$1/"
+}
+
+# 3) AppImage
+APPDIR="$WORK/AppDir"
+mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+install -m 755 "$BIN" "$APPDIR/usr/bin/$APP_ID"
+install -m 644 "$WORK/$APP_ID.desktop" "$APPDIR/$APP_ID.desktop"
+install -m 644 "$WORK/$APP_ID.desktop" "$APPDIR/usr/share/applications/$APP_ID.desktop"
+install -m 644 "$WORK/icon.png" "$APPDIR/$APP_ID.png"
+install -m 644 "$WORK/icon.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/$APP_ID.png"
+copy_docs "$APPDIR/usr/share/doc/$APP_ID"
+cat > "$APPDIR/AppRun" <<EOF
+#!/bin/sh
+HERE="\$(dirname "\$(readlink -f "\$0")")"
+exec "\$HERE/usr/bin/$APP_ID" "\$@"
+EOF
+chmod 755 "$APPDIR/AppRun"
+
+TOOL="$WORK/appimagetool"
+curl -fsSL --retry 3 -o "$TOOL" "$APPIMAGETOOL_URL"
+echo "${APPIMAGETOOL_SHA256}  ${TOOL}" | sha256sum -c - >/dev/null
+chmod +x "$TOOL"
+RUNTIME="$WORK/runtime-x86_64"
+curl -fsSL --retry 3 -o "$RUNTIME" "$APPIMAGE_RUNTIME_URL"
+echo "${APPIMAGE_RUNTIME_SHA256}  ${RUNTIME}" | sha256sum -c - >/dev/null
+chmod +x "$RUNTIME"
+APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$TOOL" --no-appstream --runtime-file "$RUNTIME" "$APPDIR" \
+    "$OUTDIR/CyanBideYourTime-${VERSION}-linux-x86_64.AppImage" >/dev/null
+
+# 4) deb
+DEBROOT="$WORK/deb"
+mkdir -p "$DEBROOT/DEBIAN" "$DEBROOT/usr/bin" "$DEBROOT/usr/share/applications" "$DEBROOT/usr/share/icons/hicolor/256x256/apps"
+install -m 755 "$BIN" "$DEBROOT/usr/bin/$APP_ID"
+install -m 644 "$WORK/$APP_ID.desktop" "$DEBROOT/usr/share/applications/$APP_ID.desktop"
+install -m 644 "$WORK/icon.png" "$DEBROOT/usr/share/icons/hicolor/256x256/apps/$APP_ID.png"
+copy_docs "$DEBROOT/usr/share/doc/$APP_ID"
+SIZE_KB=$(du -sk "$DEBROOT/usr" | cut -f1)
+cat > "$DEBROOT/DEBIAN/control" <<EOF
+Package: $APP_ID
+Version: $VERSION
+Section: games
+Priority: optional
+Architecture: amd64
+Installed-Size: $SIZE_KB
+Maintainer: $MAINTAINER
+Depends: libc6
+Description: $SUMMARY
+ $DESCRIPTION
+EOF
+dpkg-deb --root-owner-group --build "$DEBROOT" "$OUTDIR/${APP_ID}_${VERSION}_amd64.deb" >/dev/null
+
+# 5) rpm（RPM 的 Version 字段不允许连字符，统一替换为下划线）
+RPM_VERSION="${VERSION//-/_}"
+TOPDIR="$WORK/rpmbuild"
+mkdir -p "$TOPDIR/BUILD" "$TOPDIR/RPMS" "$TOPDIR/SOURCES" "$TOPDIR/SPECS" "$TOPDIR/SRPMS"
+cp "$BIN" "$TOPDIR/SOURCES/$APP_ID"
+cp "$WORK/$APP_ID.desktop" "$TOPDIR/SOURCES/$APP_ID.desktop"
+cp "$WORK/icon.png" "$TOPDIR/SOURCES/$APP_ID.png"
+cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/LICENSE-ASSETS" "$REPO_ROOT/README.md" "$REPO_ROOT/FAN_CONTENT_POLICY.md" "$TOPDIR/SOURCES/"
+cat > "$TOPDIR/SPECS/$APP_ID.spec" <<EOF
+Name: $APP_ID
+Version: $RPM_VERSION
+Release: 1
+Summary: $SUMMARY
+License: AGPL-3.0-only AND CC-BY-NC-4.0
+URL: https://github.com/UT-CBYT-Team/undertale-cyan-bide-your-time
+BuildArch: x86_64
+Packager: $MAINTAINER
+AutoReqProv: no
+
+%description
+$DESCRIPTION
+
+%install
+install -Dm755 %{_sourcedir}/$APP_ID %{buildroot}%{_bindir}/$APP_ID
+install -Dm644 %{_sourcedir}/$APP_ID.desktop %{buildroot}%{_datadir}/applications/$APP_ID.desktop
+install -Dm644 %{_sourcedir}/$APP_ID.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/$APP_ID.png
+install -Dm644 %{_sourcedir}/LICENSE %{buildroot}%{_datadir}/doc/$APP_ID/LICENSE
+install -Dm644 %{_sourcedir}/LICENSE-ASSETS %{buildroot}%{_datadir}/doc/$APP_ID/LICENSE-ASSETS
+install -Dm644 %{_sourcedir}/README.md %{buildroot}%{_datadir}/doc/$APP_ID/README.md
+install -Dm644 %{_sourcedir}/FAN_CONTENT_POLICY.md %{buildroot}%{_datadir}/doc/$APP_ID/FAN_CONTENT_POLICY.md
+
+%files
+%{_bindir}/$APP_ID
+%{_datadir}/applications/$APP_ID.desktop
+%{_datadir}/icons/hicolor/256x256/apps/$APP_ID.png
+%{_datadir}/doc/$APP_ID/LICENSE
+%{_datadir}/doc/$APP_ID/LICENSE-ASSETS
+%{_datadir}/doc/$APP_ID/README.md
+%{_datadir}/doc/$APP_ID/FAN_CONTENT_POLICY.md
+EOF
+rpmbuild -bb --define "_topdir $TOPDIR" --define "debug_package %{nil}" \
+    "$TOPDIR/SPECS/$APP_ID.spec" >/dev/null
+cp "$TOPDIR/RPMS/x86_64/${APP_ID}-${RPM_VERSION}-1.x86_64.rpm" "$OUTDIR/"
+
+ls -lh "$OUTDIR"
