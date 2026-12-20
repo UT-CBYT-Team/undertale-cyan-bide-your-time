@@ -137,9 +137,22 @@ func dialog_end() -> void:
 		dialog_finished.emit()
 
 
-# 切场景前复位对话状态：取消挂起的延迟回调并隐藏面板，不触发 dialog_finished。
+# 断开所有一次性 dialog_finished 监听，避免切场景复位后旧面板回调在新场景误关刚打开的菜单。
+func _disconnect_one_shot_listeners() -> void:
+	var connections : Array = dialog_finished.get_connections()
+	for connection : Dictionary in connections :
+		var flags : int = int(connection.get("flags", 0))
+		if (flags & CONNECT_ONE_SHOT) == 0 :
+			continue
+		var callback : Callable = connection.get("callable", Callable())
+		if callback.is_valid() and dialog_finished.is_connected(callback) :
+			dialog_finished.disconnect(callback)
+
+
+# 切场景前复位对话状态：取消挂起的延迟回调与一次性监听并隐藏面板，不触发 dialog_finished。
 func reset_for_scene_change() -> void:
 	_dialog_token += 1
+	_disconnect_one_shot_listeners()
 	dialog_list.clear()
 	visible = false
 	_started = false

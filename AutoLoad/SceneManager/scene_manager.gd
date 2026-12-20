@@ -8,6 +8,10 @@
 extends CanvasLayer
 
 
+# 场景切换被场景树拒绝时发出；调用方既可 await 公开接口获取 Error，也可监听此信号统一处理失败。
+signal scene_change_failed(error: Error)
+
+
 @export var animation_player : AnimationPlayer
 @export var fader : ColorRect
 @export var encounter_canvas_layer : CanvasLayer
@@ -108,24 +112,30 @@ func _play_scene_change(packed : PackedScene, in_anim : bool, out_anim : bool) -
 	return OK
 
 
-# 带淡入淡出动画的切场景：animation_playing 置 true，按 in_anim 播放 change_scene_in，切换场景，按 out_anim 播放 change_scene_out，最后恢复标记。
+# 带淡入淡出动画的切场景：animation_playing 置 true，按 in_anim 播放 change_scene_in，切换场景，按 out_anim 播放 change_scene_out，最后恢复标记；返回切换结果并在失败时发出 scene_change_failed。
 func change_scene_animation(packed : PackedScene, in_anim : bool = true\
-	,out_anim : bool = true) -> void:
-	if animation_playing or packed == null :
-		return
-	animation_playing = true
-	await _play_scene_change(packed, in_anim, out_anim)
-	animation_playing = false
-
-
-# 从路径加载 PackedScene 后播放切场景动画；只有场景有效且未在切换时才接受 next_spawn_id。
-func change_scene_animation_to_path(path : String, in_anim : bool = true\
-	,out_anim : bool = true, next_spawn_id : int = -1) -> void:
+	,out_anim : bool = true) -> Error:
 	if animation_playing :
-		return
+		return ERR_BUSY
+	if packed == null :
+		return Error.FAILED
+	animation_playing = true
+	var result : Error = await _play_scene_change(packed, in_anim, out_anim)
+	animation_playing = false
+	if result != OK :
+		scene_change_failed.emit(result)
+		return result
+	return OK
+
+
+# 从路径加载 PackedScene 后播放切场景动画；只有场景有效且未在切换时才接受 next_spawn_id；返回切换结果并在失败时恢复 spawn_id 与发出 scene_change_failed。
+func change_scene_animation_to_path(path : String, in_anim : bool = true\
+	,out_anim : bool = true, next_spawn_id : int = -1) -> Error:
+	if animation_playing :
+		return ERR_BUSY
 	var packed_scene : PackedScene = _load_scene(path)
 	if packed_scene == null :
-		return
+		return Error.FAILED
 	animation_playing = true
 	var previous_spawn_id : int = spawn_id
 	spawn_id = next_spawn_id
@@ -133,16 +143,24 @@ func change_scene_animation_to_path(path : String, in_anim : bool = true\
 	if result != OK :
 		spawn_id = previous_spawn_id
 	animation_playing = false
+	if result != OK :
+		scene_change_failed.emit(result)
+		return result
+	return OK
 
 
-# 遭遇敌人时：先标记动画进行中，等待 encounter_canvas_layer 的遭遇演出，再按路径切换场景（不播 in 动画，只播 out 动画），整个淡出结束后才解除标记。
-func encounter_start(path : String, excla : bool = true) -> void:
+# 遭遇敌人时：先标记动画进行中，等待 encounter_canvas_layer 的遭遇演出，再按路径切换场景（不播 in 动画，只播 out 动画），整个淡出结束后才解除标记；返回切换结果并在失败时发出 scene_change_failed。
+func encounter_start(path : String, excla : bool = true) -> Error:
 	if animation_playing :
-		return
+		return ERR_BUSY
 	var packed_scene : PackedScene = _load_scene(path)
 	if packed_scene == null :
-		return
+		return Error.FAILED
 	animation_playing = true
 	await encounter_canvas_layer.encounter_animation_start(excla)
-	await _play_scene_change(packed_scene, false, true)
+	var result : Error = await _play_scene_change(packed_scene, false, true)
 	animation_playing = false
+	if result != OK :
+		scene_change_failed.emit(result)
+		return result
+	return OK

@@ -14,6 +14,8 @@ const SAVE_PATH : String = "user://save.ini"
 const SAVE_TMP_PATH : String = "user://save.ini.tmp"
 # 损坏存档备份路径前缀：只有玩家显式开始新游戏时才重命名原存档，防止直接覆盖。
 const CORRUPT_SAVE_BACKUP_PATH : String = "user://save.ini.corrupt"
+# 替换正式存档时的临时旧档路径：先备份旧档再重命名新档，兼容不支持覆盖式重命名的平台。
+const SAVE_BAK_PATH : String = "user://save.ini.bak"
 
 # 读档失败时发出，并保持 save_load_error / 覆盖保护直到显式调用 start_new_game()。
 signal save_load_failed(error: Error)
@@ -152,11 +154,27 @@ func save_file() -> Error:
 		dir.remove(SAVE_TMP_PATH.get_file())
 		push_warning("临时存档校验失败，已保留原存档。")
 		return ERR_FILE_CORRUPT
+	# 先把旧存档重命名为临时备份，再把校验过的新档重命名到正式路径；避免依赖会失败的覆盖式重命名。
+	var backup_created : bool = false
+	if FileAccess.file_exists(SAVE_PATH) :
+		dir.remove(SAVE_BAK_PATH.get_file())
+		var backup_error : Error = dir.rename(SAVE_PATH.get_file(), SAVE_BAK_PATH.get_file())
+		if backup_error != OK :
+			dir.remove(SAVE_TMP_PATH.get_file())
+			push_warning("备份原存档失败：%s (%s)" % [error_string(backup_error), SAVE_PATH])
+			return backup_error
+		backup_created = true
 	var rename_error : Error = dir.rename(SAVE_TMP_PATH.get_file(), SAVE_PATH.get_file())
 	if rename_error != OK :
+		if backup_created :
+			var restore_error : Error = dir.rename(SAVE_BAK_PATH.get_file(), SAVE_PATH.get_file())
+			if restore_error != OK :
+				push_warning("恢复原存档失败：%s (%s)" % [error_string(restore_error), SAVE_BAK_PATH])
 		dir.remove(SAVE_TMP_PATH.get_file())
 		push_warning("替换存档失败：%s (%s)" % [error_string(rename_error), SAVE_PATH])
 		return rename_error
+	if backup_created :
+		dir.remove(SAVE_BAK_PATH.get_file())
 	
 	player_previous_name = player_name
 	player_previous_lv = player_lv
@@ -240,21 +258,56 @@ func _read_string(config : ConfigFile, section : String, key : String, default_v
 	return default_value
 
 
-# 检查字段是否为数值 / 字符串。
+# 检查字段是否为有限数值 / 字符串；NaN 与无穷大会破坏游戏状态，不能通过存档校验。
 func _is_number(value : Variant) -> bool:
-	return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT
+	if typeof(value) == TYPE_INT :
+		return true
+	if typeof(value) == TYPE_FLOAT :
+		return is_finite(float(value))
+	return false
 
 
 func _is_text(value : Variant) -> bool:
 	return typeof(value) == TYPE_STRING or typeof(value) == TYPE_STRING_NAME
 
 
-# 校验存档配置：保存时必写的全部 info 字段必须存在、类型正确且数值范围合法；容器中的 ID 必须是字符串。
+# 返回容器章节的固定槽位上限。
+func _container_slot_limit(section : String) -> int:
+	match section :
+		"inventory" :
+			return player_max_inventory_capacity
+		"box_inventory" :
+			return player_max_box_inventory_capacity
+		"telephone" :
+			return player_max_telephone_capacity
+	return 0
+
+
+# 容器键必须是非负十进制规范写法且在槽位上限内，确保所有条目都会被读档流程加载而不是被静默丢弃。
+func _is_slot_key(key : String, limit : int) -> bool:
+	if key.is_empty() or !key.is_valid_int() :
+		return false
+	var slot : int = key.to_int()
+	if slot < 0 or slot >= limit :
+		return false
+	return str(slot) == key
+
+
+# 校验存档配置：保存时必写的全部 info 字段必须存在、类型正确且数值范围合法；容器键必须在固定槽位范围内，容器中的 ID 必须是字符串；未知章节或字段会被拒绝，避免下次保存时静默丢失数据。
 func _is_valid_save_config(config : ConfigFile) -> bool:
 	if !config.has_section("info") :
 		return false
-	for key : String in ["name", "lv", "maxhp", "hp", "exp", "next", "gold", "at", "df", "time", "room"] :
+	var required_info_keys : Array[String] = ["name", "lv", "maxhp", "hp", "exp", "next", "gold", "at", "df", "time", "room"]
+	var allowed_info_keys : Array[String] = required_info_keys.duplicate()
+	allowed_info_keys.append_array(["armor", "weapon"])
+	for key : String in config.get_section_keys("info") :
+		if !allowed_info_keys.has(key) :
+			return false
+	for key : String in required_info_keys :
 		if !config.has_section_key("info", key) :
+			return false
+	for section : String in config.get_sections() :
+		if section not in ["info", "inventory", "box_inventory", "telephone"] :
 			return false
 	var name_value = config.get_value("info", "name")
 	var room_value = config.get_value("info", "room")
@@ -278,8 +331,9 @@ func _is_valid_save_config(config : ConfigFile) -> bool:
 			return false
 	for section : String in ["inventory", "box_inventory", "telephone"] :
 		if config.has_section(section) :
+			var limit : int = _container_slot_limit(section)
 			for key : String in config.get_section_keys(section) :
-				if !_is_text(config.get_value(section, key)) :
+				if !_is_slot_key(key, limit) or !_is_text(config.get_value(section, key)) :
 					return false
 	return true
 
