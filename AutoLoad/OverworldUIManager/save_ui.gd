@@ -25,6 +25,7 @@ var _opened_frame : int = -1
 
 const HEAL : AudioStream = preload("uid://g10rx16fu885")
 const SAVE : AudioStream = preload("uid://bw442kev2ihbx")
+const SAVED_TEXT : String = "File saved."
 
 
 # state=1 是 SAVE/返回 选择阶段，state=2 是保存完成提示阶段；select_index 是当前选项。
@@ -39,6 +40,7 @@ func ui_show() -> void:
 	select_index = 1
 	color_control.modulate = Color.WHITE
 	options_control.visible = true
+	save_text_label.text = SAVED_TEXT
 	save_text_label.visible = false
 	var was_visible : bool = visible
 	visible = true
@@ -67,12 +69,13 @@ func _process(_delta: float) -> void:
 				select_index = 2 if select_index == 1 else 1
 			elif Input.is_action_just_pressed("confirm") :
 				if select_index == 1 :
-					_save()
-					state = 2
-					GlobalSoundPlayer.play_sound(SAVE)
-					color_control.modulate = Color.YELLOW
-					options_control.visible = false
-					save_text_label.visible = true
+					if _save() :
+						state = 2
+						GlobalSoundPlayer.play_sound(SAVE)
+						color_control.modulate = Color.YELLOW
+						options_control.visible = false
+						save_text_label.text = SAVED_TEXT
+						save_text_label.visible = true
 				else:
 					OverworldUIManager.hide_save_ui()
 					return
@@ -87,10 +90,15 @@ func _process(_delta: float) -> void:
 				return
 
 
-# 调用 GameData.save_file() 写入存档，并刷新面板中显示的上次存档信息。
-func _save() -> void:
-	GameData.save_file()
+# 调用 GameData.save_file() 写入存档；失败时显示错误并返回 false，仅在成功后刷新上次存档信息。
+func _save() -> bool:
+	var save_error : Error = GameData.save_file()
+	if save_error != OK :
+		save_text_label.text = "保存失败：" + error_string(save_error)
+		save_text_label.visible = true
+		return false
 	update_menu()
+	return true
 
 
 # 显示 previous_*（上次存档信息），把游玩秒数格式化为“分:秒”后写入时间标签。

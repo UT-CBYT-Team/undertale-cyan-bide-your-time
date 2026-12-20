@@ -10,6 +10,13 @@ extends Node
 
 # 存档路径：user:// 由 Godot 映射到用户数据目录。
 const SAVE_PATH : String = "user://save.ini"
+# 损坏存档备份路径：只有玩家显式开始新游戏时才重命名原存档，防止直接覆盖。
+const CORRUPT_SAVE_BACKUP_PATH : String = "user://save.ini.corrupt"
+
+# 读档失败时发出，并保持 save_load_error / 覆盖保护直到显式调用 start_new_game()。
+signal save_load_failed(error: Error)
+var save_load_error : Error = OK
+var _save_write_blocked : bool = false
 
 
 # 玩家基础属性：名字、等级、生命、经验、金币、攻防、游玩时间与所在房间。
@@ -79,11 +86,28 @@ func _reset_containers() -> void:
 	player_telephone_capacity = 0
 
 
-# 按当前数组中有效对象的数量重算已用容量计数。
+# 把容器中的有效对象压缩到连续槽位（保持相对顺序），再重算已用容量；避免稀疏槽位与 UI 的 0..capacity-1 索引不一致。
 func _refresh_capacities() -> void:
+	_compact_container(player_inventory, player_max_inventory_capacity)
+	_compact_container(player_box_inventory, player_max_box_inventory_capacity)
+	_compact_container(player_telephone, player_max_telephone_capacity)
 	player_inventory_capacity = _count_valid(player_inventory)
 	player_box_inventory_capacity = _count_valid(player_box_inventory)
 	player_telephone_capacity = _count_valid(player_telephone)
+
+
+# 将有效对象移动到数组前部，其余位置补 null 并保持数组长度为 max_size。
+func _compact_container(items : Array, max_size : int) -> void:
+	var valid : Array = []
+	for item in items :
+		if is_instance_valid(item) :
+			valid.append(item)
+	if valid.size() > max_size :
+		valid.resize(max_size)
+	items.clear()
+	items.resize(max_size)
+	for i : int in valid.size() :
+		items[i] = valid[i]
 
 
 # 统计数组里有效（非 null 且未被释放）的对象数量。
@@ -95,8 +119,11 @@ func _count_valid(items : Array) -> int:
 	return count
 
 
-# 把当前数值、装备 ID、物品 ID、电话 ID 写入 INI，同时记录 previous_* 字段，供存档界面显示“上次存档”的信息。
-func save_file() -> void:
+# 把当前数值、装备 ID、物品 ID、电话 ID 写入 INI；只有写入成功后才更新 previous_* 字段并返回 OK。
+func save_file() -> Error:
+	if _save_write_blocked :
+		push_warning("存档读取失败后的保护状态：请先处理损坏存档或调用 start_new_game() 再保存。")
+		return ERR_FILE_CANT_WRITE
 	var config : ConfigFile = ConfigFile.new()
 	config.set_value("info", "name", player_name)
 	config.set_value("info", "lv", player_lv)
@@ -109,31 +136,81 @@ func save_file() -> void:
 	config.set_value("info", "df", player_df)
 	config.set_value("info", "time", player_time)
 	config.set_value("info", "room", player_room)
-
-	player_previous_name = player_name
-	player_previous_lv = player_lv
-	player_previous_time = player_time
-	player_previous_room = player_room
-
+	
 	if is_instance_valid(player_armor) :
 		config.set_value("info", "armor", player_armor._get_id())
 	if is_instance_valid(player_weapon) :
 		config.set_value("info", "weapon", player_weapon._get_id())
-
+	
 	for i : int in player_inventory.size() :
 		if is_instance_valid(player_inventory[i]) :
 			config.set_value("inventory", str(i), player_inventory[i]._get_id())
-
+	
 	for i : int in player_box_inventory.size() :
 		if is_instance_valid(player_box_inventory[i]) :
 			config.set_value("box_inventory", str(i), player_box_inventory[i]._get_id())
-
+	
 	for i : int in player_telephone.size() :
 		if is_instance_valid(player_telephone[i]) :
 			config.set_value("telephone", str(i), player_telephone[i]._get_id())
+	
+	var save_error : Error = config.save(SAVE_PATH)
+	if save_error != OK :
+		push_warning("保存存档失败：%s (%s)" % [error_string(save_error), SAVE_PATH])
+		return save_error
+	
+	player_previous_name = player_name
+	player_previous_lv = player_lv
+	player_previous_time = player_time
+	player_previous_room = player_room
+	return OK
 
-	config.save(SAVE_PATH)
 
+# 返回当前是否因读档失败而禁止覆盖原存档。
+func is_save_write_blocked() -> bool:
+	return _save_write_blocked
+
+
+# 把玩家数值、装备与容器恢复为全新游戏默认值，并发放初始物品。
+func _reset_player_defaults() -> void:
+	player_name = "ELENA"
+	player_lv = 1.0
+	player_maxhp = 20.0
+	player_hp = 18.0
+	player_exp = 0.0
+	player_next = 10.0
+	player_gold = 0.0
+	player_at = 10.0
+	player_df = 0.0
+	player_time = 0.0
+	player_room = ""
+	player_previous_name = "PLAYER"
+	player_previous_lv = 1.0
+	player_previous_time = 0.0
+	player_previous_room = ""
+	player_armor = null
+	player_weapon = null
+	_reset_containers()
+	_grant_initial_items()
+
+
+# 显式开始新游戏：默认把现有存档（例如损坏存档）重命名为备份文件后重置全部玩家数据并解除保存保护。
+func start_new_game(backup_existing_save : bool = true) -> Error:
+	if backup_existing_save and FileAccess.file_exists(SAVE_PATH) :
+		var dir : DirAccess = DirAccess.open("user://")
+		if dir == null :
+			return ERR_FILE_CANT_OPEN
+		if FileAccess.file_exists(CORRUPT_SAVE_BACKUP_PATH) :
+			var remove_error : Error = dir.remove(CORRUPT_SAVE_BACKUP_PATH.get_file())
+			if remove_error != OK :
+				return remove_error
+		var rename_error : Error = dir.rename(SAVE_PATH.get_file(), CORRUPT_SAVE_BACKUP_PATH.get_file())
+		if rename_error != OK :
+			return rename_error
+	_reset_player_defaults()
+	_save_write_blocked = false
+	save_load_error = OK
+	return OK
 
 # 读取数值字段：类型不是数值时回退到默认值，避免损坏存档触发类型错误。
 func _read_float(config : ConfigFile, section : String, key : String, default_value : float) -> float:
@@ -151,12 +228,30 @@ func _read_string(config : ConfigFile, section : String, key : String, default_v
 	return default_value
 
 
-# 读取 INI 并恢复玩家数据。没有存档或存档损坏时直接返回并保持当前状态；
-# 有效存档会先清空旧容器再按保存的槽位重建，避免读档变成“追加合并”。
-func load_file() -> void:
+# 检查 ConfigFile 是否至少包含保存时必写的核心 info 字段；缺失视为损坏存档。
+func _is_valid_save_config(config : ConfigFile) -> bool:
+	return config.has_section("info") \
+		and config.has_section_key("info", "name") \
+		and config.has_section_key("info", "hp") \
+		and config.has_section_key("info", "maxhp")
+
+
+# 读取 INI 并恢复玩家数据。没有存档时返回 OK 并保持当前状态；读档失败时记录错误、发出信号并阻止覆盖原存档，直到显式调用 start_new_game()。
+func load_file() -> Error:
+	if !FileAccess.file_exists(SAVE_PATH) :
+		save_load_error = OK
+		_save_write_blocked = false
+		return OK
 	var config : ConfigFile = ConfigFile.new()
-	if config.load(SAVE_PATH) != OK :
-		return
+	var load_error : Error = config.load(SAVE_PATH)
+	if load_error == OK and !_is_valid_save_config(config) :
+		load_error = ERR_FILE_CORRUPT
+	if load_error != OK :
+		save_load_error = load_error
+		_save_write_blocked = true
+		push_warning("读取存档失败：%s (%s)。已阻止覆盖原存档，直到调用 start_new_game() 备份并开启新游戏。" % [error_string(load_error), SAVE_PATH])
+		save_load_failed.emit(load_error)
+		return load_error
 	_reset_containers()
 	player_name = _read_string(config, "info", "name", player_name)
 	player_lv = _read_float(config, "info", "lv", player_lv)
@@ -169,18 +264,18 @@ func load_file() -> void:
 	player_df = _read_float(config, "info", "df", player_df)
 	player_time = _read_float(config, "info", "time", player_time)
 	player_room = _read_string(config, "info", "room", player_room)
-
+	
 	player_previous_name = player_name
 	player_previous_lv = player_lv
 	player_previous_time = player_time
 	player_previous_room = player_room
-
+	
 	var armor_id : StringName = StringName(_read_string(config, "info", "armor", ""))
 	player_armor = ItemDB.new_instance(armor_id)
-
+	
 	var weapon_id : StringName = StringName(_read_string(config, "info", "weapon", ""))
 	player_weapon = ItemDB.new_instance(weapon_id)
-
+	
 	# 按保存的槽位顺序重建并压缩到连续槽位；无效 ID 跳过，避免留下空洞导致容量计数与 UI 索引空间不一致。
 	for i : int in player_inventory.size() :
 		var id : StringName = StringName(_read_string(config, "inventory", str(i), ""))
@@ -202,17 +297,24 @@ func load_file() -> void:
 			var telephone : BaseTelephone = TelephoneDB.new_instance(id)
 			if telephone != null :
 				add_telephone(telephone)
-
+	
 	_refresh_capacities()
+	save_load_error = OK
+	_save_write_blocked = false
+	return OK
+
+# 发放新游戏初始物品：XR 与示例消耗品“星光糖”。
+func _grant_initial_items() -> void:
+	add_inventory(ItemDB.new_instance("item:xr"))
+	# 示例遭遇战用的初始消耗品。正常流程里也可以改为在大地图拾取/开箱获得。
+	add_inventory(ItemDB.new_instance("item:starcandy"))
 
 
 # Autoload 启动时：只有没有存档的新游戏才发放初始物品，避免每次启动都把
 # 初始物品重复塞进已读档的背包。示例额外放一颗“星光糖”，方便直接测试 ITEM。
 func _ready() -> void:
 	if !FileAccess.file_exists(SAVE_PATH) :
-		add_inventory(ItemDB.new_instance("item:xr"))
-		# 示例遭遇战用的初始消耗品。正常流程里也可以改为在大地图拾取/开箱获得。
-		add_inventory(ItemDB.new_instance("item:starcandy"))
+		_grant_initial_items()
 	load_file()
 
 

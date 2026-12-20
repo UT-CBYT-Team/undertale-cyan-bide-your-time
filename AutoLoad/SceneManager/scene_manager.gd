@@ -48,37 +48,47 @@ func _reset_overlays() -> void:
 		OverworldUIManager.reset_for_scene_change()
 
 
-# 检查路径存在并加载为 PackedScene 后立即切换；不满足条件时返回 Error.FAILED。
-func goto_scene_path(path : String) -> Error:
-	var packed_scene : PackedScene = _load_scene(path)
-	if packed_scene != null :
-		current_scene = packed_scene
-		_reset_overlays()
-		return get_tree().change_scene_to_packed(packed_scene)
-	return Error.FAILED
-
-
-# 记录当前场景并直接切换到传入的 PackedScene。
-func goto_scene_packed(packed : PackedScene) -> Error:
+# 内部切场景：仅在切换成功后提交 current_scene 并安排 spawn_id 清理；调用方负责持有 animation_playing 锁。
+func _switch_to_packed(packed : PackedScene) -> Error:
 	if packed == null :
 		return Error.FAILED
-	current_scene = packed
 	_reset_overlays()
 	var result : Error = get_tree().change_scene_to_packed(packed)
 	if result == OK :
+		current_scene = packed
 		_spawn_reset_frames = 2
 	return result
 
 
-# 实际播放切场景动画：可选淡入，切场景，再可选淡出。调用方负责维护 animation_playing 锁。
-func _play_scene_change(packed : PackedScene, in_anim : bool, out_anim : bool) -> void:
+# 检查路径存在并加载为 PackedScene 后立即切换；动画/其他切换进行中返回 ERR_BUSY，路径无效返回 FAILED。
+func goto_scene_path(path : String) -> Error:
+	if animation_playing :
+		return ERR_BUSY
+	var packed_scene : PackedScene = _load_scene(path)
+	if packed_scene == null :
+		return Error.FAILED
+	return _switch_to_packed(packed_scene)
+
+
+# 记录当前场景并直接切换到传入的 PackedScene；动画/其他切换进行中返回 ERR_BUSY，失败时不提交 current_scene。
+func goto_scene_packed(packed : PackedScene) -> Error:
+	if animation_playing :
+		return ERR_BUSY
+	return _switch_to_packed(packed)
+
+
+# 实际播放切场景动画：可选淡入，切场景，再可选淡出。调用方负责维护 animation_playing 锁；返回切场景结果。
+func _play_scene_change(packed : PackedScene, in_anim : bool, out_anim : bool) -> Error:
 	if in_anim :
 		animation_player.play("change_scene_in")
 		await animation_player.animation_finished
-	goto_scene_packed(packed)
+	var result : Error = _switch_to_packed(packed)
+	if result != OK :
+		return result
 	if out_anim :
 		animation_player.play("change_scene_out")
 		await animation_player.animation_finished
+	return OK
 
 
 # 带淡入淡出动画的切场景：animation_playing 置 true，按 in_anim 播放 change_scene_in，切换场景，按 out_anim 播放 change_scene_out，最后恢复标记。
@@ -99,9 +109,12 @@ func change_scene_animation_to_path(path : String, in_anim : bool = true\
 	var packed_scene : PackedScene = _load_scene(path)
 	if packed_scene == null :
 		return
-	spawn_id = next_spawn_id
 	animation_playing = true
-	await _play_scene_change(packed_scene, in_anim, out_anim)
+	var previous_spawn_id : int = spawn_id
+	spawn_id = next_spawn_id
+	var result : Error = await _play_scene_change(packed_scene, in_anim, out_anim)
+	if result != OK :
+		spawn_id = previous_spawn_id
 	animation_playing = false
 
 

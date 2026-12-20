@@ -94,12 +94,9 @@ func turn_start() -> void:
 
 	_clear_bullets()
 
-	# 敌人回合把竞技场收窄，给弹幕留出躲避空间。
-	var tween = get_tree().create_tween()
-	tween.tween_property(battle_arena, "right", TURN_HALF_WIDTH, 0.5)
-	tween.parallel().tween_property(battle_arena, "left", TURN_HALF_WIDTH, 0.5)
-	tween.parallel().tween_property(battle_arena, "up", TURN_HALF_HEIGHT, 0.5)
-	tween.parallel().tween_property(battle_arena, "down", TURN_HALF_HEIGHT, 0.5)
+	# 敌人回合通过 BattleArena 的统一接口收窄竞技场，避免与恢复默认尺寸的 Tween 互相覆盖。
+	if is_instance_valid(battle_arena):
+		battle_arena.arena_resize(TURN_HALF_HEIGHT, TURN_HALF_HEIGHT, TURN_HALF_WIDTH, TURN_HALF_WIDTH, 0.5)
 
 
 # EnemyTurn 期间每帧调用：死亡检测、按间隔生成波次、到时结束回合。
