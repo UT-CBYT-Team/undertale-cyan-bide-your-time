@@ -17,8 +17,9 @@ import sys
 from pathlib import Path
 
 SEMVER_RE = re.compile(
-    r'^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
-    r'(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?'
+    r'^(?P<major>0|[1-9][0-9]*)\.(?P<minor>0|[1-9][0-9]*)\.(?P<patch>0|[1-9][0-9]*)'
+    r'(?:-(?P<pre>(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)'
+    r'(?:\.(?:0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?'
     r'(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$'
 )
 
@@ -27,7 +28,10 @@ def numeric_versions(version: str) -> tuple[str, str]:
     match = SEMVER_RE.fullmatch(version)
     if not match:
         raise ValueError(f'Invalid SemVer version: {version}')
-    major, minor, patch, prerelease = match.groups()
+    major = match.group('major')
+    minor = match.group('minor')
+    patch = match.group('patch')
+    prerelease = match.group('pre')
     core = f'{major}.{minor}.{patch}'
     build = 0
     if prerelease:

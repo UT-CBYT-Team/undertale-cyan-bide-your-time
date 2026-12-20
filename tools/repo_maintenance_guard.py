@@ -265,7 +265,10 @@ def staged(exceptions: dict) -> list[str]:
             mode, oid, stage = info.split()
             if stage != b'0':
                 errors.append(path + ': 请先解决暂存区冲突')
-            elif mode not in (b'120000', b'160000'):
+            elif mode in (b'120000', b'160000'):
+                if blocked_path(path):
+                    errors.append(path + ': sensitive-path (symlink/submodule)')
+            else:
                 errors.extend(scan_blob(path, oid.decode('ascii'), exceptions, seen, reader))
     except Exception:
         primary_error = True
@@ -324,6 +327,8 @@ def pushed(lines: bytes, exceptions: dict) -> list[str]:
                 _, mode, _, oid, _ = fields
                 path = os.fsdecode(entries[index + 1])
                 if mode in (b'120000', b'160000'):
+                    if blocked_path(path):
+                        errors.append(path + ': sensitive-path (symlink/submodule)')
                     continue
                 # 缓存包含本提交对该路径的精确例外，撤销例外后必须重新检查。
                 key = (path, oid, json.dumps(commit_exceptions.get(path), sort_keys=True))

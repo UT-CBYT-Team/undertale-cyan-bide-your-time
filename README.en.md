@@ -155,8 +155,8 @@ Releases are built by [`.github/workflows/release.yml`](.github/workflows/releas
 - Each output is uploaded as its own Actions artifact: `windows-exe`, `windows-zip`, `linux-appimage`, `linux-deb`, `linux-rpm`, `macos-dmg`; all of them are also attached to the GitHub Release;
 - Package formats:
   - **Windows**: standalone `.exe` and `.zip`
-  - **Linux**: `.AppImage`, `.deb`, `.rpm`
-  - **macOS**: universal `.dmg` (ad-hoc signed, not notarized; may need to be allowed in Privacy & Security on first launch)
+  - **Linux**: `.AppImage`, `.deb`, `.rpm`; the exported binary directly links only glibc `libc`/`libm` (`.deb` depends on `libc6`) and declares common desktop graphics/audio libraries (X11/Wayland, OpenGL/EGL, Fontconfig, PulseAudio/ALSA, udev, libdecor, etc.); `.rpm` uses automatic dependency discovery; `.AppImage` uses the host's desktop graphics/audio libraries and is intended for standard desktop distributions
+  - **macOS**: universal `.dmg` (contains arm64 and x86_64; ad-hoc signed, not notarized; may need to be allowed in Privacy & Security on first launch)
 
 Local export presets live in [`export_presets.cfg`](export_presets.cfg) (Linux / Windows Desktop / macOS); CI helper scripts live in `tools/ci/`.
 

@@ -155,8 +155,8 @@ pnpm run check
 - 每个产物单独上传为 Actions Artifact：`windows-exe`、`windows-zip`、`linux-appimage`、`linux-deb`、`linux-rpm`、`macos-dmg`；发布时同时作为 Release 资产上传；
 - 安装包格式：
   - **Windows**：单文件 `.exe` 与 `.zip`
-  - **Linux**：`.AppImage`、`.deb`、`.rpm`
-  - **macOS**：通用版 `.dmg`（ad-hoc 签名、未公证；首次打开可能需要在「隐私与安全性」中放行）
+  - **Linux**：`.AppImage`、`.deb`、`.rpm`；导出程序仅直接链接 glibc 的 `libc`/`libm`（`.deb` 依赖 `libc6`），并声明常见桌面图形/音频库依赖（X11/Wayland、OpenGL/EGL、Fontconfig、PulseAudio/ALSA、udev、libdecor 等）；`.rpm` 使用自动依赖发现；`.AppImage` 使用宿主机的桌面图形/音频库，建议在常规桌面发行版上运行
+  - **macOS**：通用版 `.dmg`（包含 arm64 与 x86_64，ad-hoc 签名、未公证；首次打开可能需要在「隐私与安全性」中放行）
 
 本地导出预设见 [`export_presets.cfg`](export_presets.cfg)（Linux / Windows Desktop / macOS），CI 辅助脚本位于 `tools/ci/`。
 

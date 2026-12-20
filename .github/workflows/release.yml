@@ -76,7 +76,7 @@ jobs:
           PUBLISH="false"
           PRERELEASE="false"
           TAG=""
-          SEMVER_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          SEMVER_RE='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
           is_prerelease() {
             local core="${1%%+*}"
             [[ "$core" == *-* ]]
@@ -282,6 +282,18 @@ jobs:
           mkdir -p build/macos dist
           "$GODOT_BIN" --headless --path . --export-release "macOS" "$PWD/build/macos/CyanBideYourTime.app"
           test -d build/macos/CyanBideYourTime.app
+          MACOS_BIN="$(find build/macos/CyanBideYourTime.app/Contents/MacOS -maxdepth 1 -type f | head -n 1)"
+          test -n "$MACOS_BIN"
+          ARCHS="$(lipo -archs "$MACOS_BIN")"
+          echo "macOS 可执行架构：$ARCHS"
+          case " $ARCHS " in
+            *" arm64 "*) ;;
+            *) echo "macOS 导出缺少 arm64 架构" >&2; exit 1 ;;
+          esac
+          case " $ARCHS " in
+            *" x86_64 "*) ;;
+            *) echo "macOS 导出缺少 x86_64 架构" >&2; exit 1 ;;
+          esac
 
       - name: 制作 DMG 安装镜像
         env:

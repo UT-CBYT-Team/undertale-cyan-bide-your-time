@@ -15,6 +15,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 APP_ID="cyan-bide-your-time"
 MAINTAINER="UT-CBYT-Team <295488275+CyberNova2333@users.noreply.github.com>"
+# Debian/Ubuntu 运行时依赖：libc6 覆盖二进制直接 NEEDED 的 libc/libm；其余为 Godot 运行时 dlopen 的桌面图形/音频库。
+DEB_DEPENDS="libc6, libx11-6, libxcursor1, libxext6, libxinerama1, libxi6, libxrandr2, libgl1, libegl1, libfontconfig1, libpulse0, libudev1, libwayland-client0, libdecor-0-0, libasound2 | libasound2t64"
 SUMMARY="Undertale fan game - Cyan Bide Your Time"
 DESCRIPTION="《静待佳机》（Cyan Bide Your Time）是一款基于 Godot 4.8 与 GDScript 的《Undertale》同人游戏。"
 APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
@@ -22,7 +24,7 @@ APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb3
 APPIMAGE_RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
 APPIMAGE_RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
 
-if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
     echo "非法版本号：$VERSION" >&2
     exit 1
 fi
@@ -113,7 +115,7 @@ Priority: optional
 Architecture: amd64
 Installed-Size: $SIZE_KB
 Maintainer: $MAINTAINER
-Depends: libc6
+Depends: $DEB_DEPENDS
 Description: $SUMMARY
  $DESCRIPTION
 EOF
@@ -136,7 +138,6 @@ License: AGPL-3.0-only AND CC-BY-NC-4.0
 URL: https://github.com/UT-CBYT-Team/undertale-cyan-bide-your-time
 BuildArch: x86_64
 Packager: $MAINTAINER
-AutoReqProv: no
 
 %description
 $DESCRIPTION
