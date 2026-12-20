@@ -2,7 +2,8 @@
 # ============================================================================
 # 文件：tools/ci/package_linux.sh
 # 作用：将 Linux 导出产物打包为 AppImage、deb 与 rpm。
-# 用法：package_linux.sh <version> <binary> <output-dir>
+# 用法：package_linux.sh <version> <binary> <output-dir> [x86_64|arm64|armhf]
+# 架构别名：amd64→x86_64、aarch64→arm64、armv7/armv7hl/arm32→armhf；
 # 环境变量：GODOT_BIN（用于将 icon.svg 渲染为 PNG，默认 godot）
 # ============================================================================
 set -euo pipefail
@@ -10,6 +11,7 @@ set -euo pipefail
 VERSION="${1:?缺少版本号}"
 BIN="${2:?缺少 Linux 可执行文件路径}"
 OUTDIR="${3:?缺少输出目录}"
+TARGET_ARCH="${4:-x86_64}"
 GODOT_BIN="${GODOT_BIN:-godot}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
@@ -21,8 +23,25 @@ SUMMARY="Undertale fan game - Cyan Bide Your Time"
 DESCRIPTION="《静待佳机》（Cyan Bide Your Time）是一款基于 Godot 4.8 与 GDScript 的《Undertale》同人游戏。"
 APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
 APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
-APPIMAGE_RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
-APPIMAGE_RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+APPIMAGE_RUNTIME_BASE_URL="https://github.com/AppImage/type2-runtime/releases/download/20251108"
+
+case "$TARGET_ARCH" in
+    x86_64|amd64)
+        TARGET_ARCH="x86_64"; APPIMAGE_ARCH="x86_64"; APPIMAGE_RUNTIME_NAME="runtime-x86_64"
+        APPIMAGE_RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
+        DEB_ARCH="amd64"; RPM_ARCH="x86_64" ;;
+    arm64|aarch64)
+        TARGET_ARCH="arm64"; APPIMAGE_ARCH="aarch64"; APPIMAGE_RUNTIME_NAME="runtime-aarch64"
+        APPIMAGE_RUNTIME_SHA256="00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444"
+        DEB_ARCH="arm64"; RPM_ARCH="aarch64" ;;
+    armhf|armv7|armv7hl|arm32)
+        TARGET_ARCH="armhf"; APPIMAGE_ARCH="armhf"; APPIMAGE_RUNTIME_NAME="runtime-armhf"
+        APPIMAGE_RUNTIME_SHA256="e9060d37577b8a29914ec12d8740add24e19ff29012fb1fa0f60daf62db0688d"
+        DEB_ARCH="armhf"; RPM_ARCH="armv7hl" ;;
+    *)
+        echo "不支持的 Linux 架构：$TARGET_ARCH（可选 x86_64、arm64、armhf）" >&2
+        exit 1 ;;
+esac
 
 if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
     echo "非法版本号：$VERSION" >&2
@@ -92,12 +111,12 @@ TOOL="$WORK/appimagetool"
 curl -fsSL --retry 3 -o "$TOOL" "$APPIMAGETOOL_URL"
 echo "${APPIMAGETOOL_SHA256}  ${TOOL}" | sha256sum -c - >/dev/null
 chmod +x "$TOOL"
-RUNTIME="$WORK/runtime-x86_64"
-curl -fsSL --retry 3 -o "$RUNTIME" "$APPIMAGE_RUNTIME_URL"
+RUNTIME="$WORK/$APPIMAGE_RUNTIME_NAME"
+curl -fsSL --retry 3 -o "$RUNTIME" "${APPIMAGE_RUNTIME_BASE_URL}/${APPIMAGE_RUNTIME_NAME}"
 echo "${APPIMAGE_RUNTIME_SHA256}  ${RUNTIME}" | sha256sum -c - >/dev/null
 chmod +x "$RUNTIME"
-APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$TOOL" --no-appstream --runtime-file "$RUNTIME" "$APPDIR" \
-    "$OUTDIR/CyanBideYourTime-${VERSION}-linux-x86_64.AppImage" >/dev/null
+APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$APPIMAGE_ARCH" "$TOOL" --no-appstream --runtime-file "$RUNTIME" "$APPDIR" \
+    "$OUTDIR/CyanBideYourTime-${VERSION}-linux-${TARGET_ARCH}.AppImage" >/dev/null
 
 # 4) deb
 DEBROOT="$WORK/deb"
@@ -112,14 +131,14 @@ Package: $APP_ID
 Version: $VERSION
 Section: games
 Priority: optional
-Architecture: amd64
+Architecture: $DEB_ARCH
 Installed-Size: $SIZE_KB
 Maintainer: $MAINTAINER
 Depends: $DEB_DEPENDS
 Description: $SUMMARY
  $DESCRIPTION
 EOF
-dpkg-deb --root-owner-group --build "$DEBROOT" "$OUTDIR/${APP_ID}_${VERSION}_amd64.deb" >/dev/null
+dpkg-deb --root-owner-group --build "$DEBROOT" "$OUTDIR/${APP_ID}_${VERSION}_${DEB_ARCH}.deb" >/dev/null
 
 # 5) rpm（RPM 的 Version 字段不允许连字符，统一替换为下划线）
 RPM_VERSION="${VERSION//-/_}"
@@ -136,7 +155,6 @@ Release: 1
 Summary: $SUMMARY
 License: AGPL-3.0-only AND CC-BY-NC-4.0
 URL: https://github.com/UT-CBYT-Team/undertale-cyan-bide-your-time
-BuildArch: x86_64
 Packager: $MAINTAINER
 
 %description
@@ -161,7 +179,7 @@ install -Dm644 %{_sourcedir}/FAN_CONTENT_POLICY.md %{buildroot}%{_datadir}/doc/$
 %{_datadir}/doc/$APP_ID/FAN_CONTENT_POLICY.md
 EOF
 rpmbuild -bb --define "_topdir $TOPDIR" --define "debug_package %{nil}" \
-    "$TOPDIR/SPECS/$APP_ID.spec" >/dev/null
-cp "$TOPDIR/RPMS/x86_64/${APP_ID}-${RPM_VERSION}-1.x86_64.rpm" "$OUTDIR/"
+    --target "${RPM_ARCH}-linux" "$TOPDIR/SPECS/$APP_ID.spec" >/dev/null
+cp "$TOPDIR/RPMS/${RPM_ARCH}/${APP_ID}-${RPM_VERSION}-1.${RPM_ARCH}.rpm" "$OUTDIR/"
 
 ls -lh "$OUTDIR"

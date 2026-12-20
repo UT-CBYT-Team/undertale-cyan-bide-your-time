@@ -152,13 +152,17 @@ pnpm run check
   - **演练（仅构建）**：只构建产物，不创建 Release（版本号可留空）；
   - **Pre-release（预发布）**：构建产物并创建预发布 Release（需填写版本号）；
   - **正式发版**：构建产物并创建正式 Release（需填写版本号）；
-- 每个产物单独上传为 Actions Artifact：`windows-exe`、`windows-zip`、`linux-appimage`、`linux-deb`、`linux-rpm`、`macos-dmg`；发布时同时作为 Release 资产上传；
-- 安装包格式：
-  - **Windows**：单文件 `.exe` 与 `.zip`
-  - **Linux**：`.AppImage`、`.deb`、`.rpm`；导出程序仅直接链接 glibc 的 `libc`/`libm`（`.deb` 依赖 `libc6`），并声明常见桌面图形/音频库依赖（X11/Wayland、OpenGL/EGL、Fontconfig、PulseAudio/ALSA、udev、libdecor 等）；`.rpm` 使用自动依赖发现；`.AppImage` 使用宿主机的桌面图形/音频库，建议在常规桌面发行版上运行
+- 每个产物单独上传为 Actions Artifact，并同时作为 Release 资产上传：
+  - Windows：`windows-x86_64-exe`、`windows-x86_64-zip`、`windows-arm64-exe`、`windows-arm64-zip`
+  - Linux：`linux-{x86_64,arm64,armhf}-{appimage,deb,rpm}`（共 9 个产物）
+  - macOS：`macos-dmg`
+- 安装包格式与架构：
+  - **Windows**：x86_64 与 ARM64 的单文件 `.exe` 与 `.zip`
+  - **Linux**：x86_64、ARM64（ARMv8）与 ARMhf（ARMv7 32 位硬浮点）的 `.AppImage`、`.deb`、`.rpm`；导出程序仅直接链接 glibc 的 `libc`/`libm`（`.deb` 依赖 `libc6`），并声明常见桌面图形/音频库依赖（X11/Wayland、OpenGL/EGL、Fontconfig、PulseAudio/ALSA、udev、libdecor 等）；`.rpm` 使用自动依赖发现；`.AppImage` 使用宿主机的桌面图形/音频库，建议在常规桌面发行版上运行
   - **macOS**：通用版 `.dmg`（包含 arm64 与 x86_64，ad-hoc 签名、未公证；首次打开可能需要在「隐私与安全性」中放行）
+  - Windows ARMv7 不在 Godot 4.8 官方导出模板支持范围内；ARMv7 桌面目标由 Linux ARMhf 覆盖
 
-本地导出预设见 [`export_presets.cfg`](export_presets.cfg)（Linux / Windows Desktop / macOS），CI 辅助脚本位于 `tools/ci/`。
+本地导出预设见 [`export_presets.cfg`](export_presets.cfg)（Linux / Linux ARM64 / Linux ARM32 / Windows Desktop / Windows Desktop ARM64 / macOS），CI 辅助脚本位于 `tools/ci/`。
 
 ## 许可
 

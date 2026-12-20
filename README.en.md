@@ -152,13 +152,17 @@ Releases are built by [`.github/workflows/release.yml`](.github/workflows/releas
   - **演练（仅构建）** (dry run): build artifacts only, no Release (version may be left empty);
   - **Pre-release（预发布）**: build and create a pre-release (version required);
   - **正式发版** (release): build and create a full release (version required);
-- Each output is uploaded as its own Actions artifact: `windows-exe`, `windows-zip`, `linux-appimage`, `linux-deb`, `linux-rpm`, `macos-dmg`; all of them are also attached to the GitHub Release;
-- Package formats:
-  - **Windows**: standalone `.exe` and `.zip`
-  - **Linux**: `.AppImage`, `.deb`, `.rpm`; the exported binary directly links only glibc `libc`/`libm` (`.deb` depends on `libc6`) and declares common desktop graphics/audio libraries (X11/Wayland, OpenGL/EGL, Fontconfig, PulseAudio/ALSA, udev, libdecor, etc.); `.rpm` uses automatic dependency discovery; `.AppImage` uses the host's desktop graphics/audio libraries and is intended for standard desktop distributions
+- Each output is uploaded as its own Actions artifact and also attached to the GitHub Release:
+  - Windows: `windows-x86_64-exe`, `windows-x86_64-zip`, `windows-arm64-exe`, `windows-arm64-zip`
+  - Linux: `linux-{x86_64,arm64,armhf}-{appimage,deb,rpm}` (9 artifacts)
+  - macOS: `macos-dmg`
+- Package formats and architectures:
+  - **Windows**: standalone `.exe` and `.zip` for x86_64 and ARM64
+  - **Linux**: `.AppImage`, `.deb`, `.rpm` for x86_64, ARM64 (ARMv8) and ARMhf (ARMv7 32-bit hard-float); the exported binary directly links only glibc `libc`/`libm` (`.deb` depends on `libc6`) and declares common desktop graphics/audio libraries (X11/Wayland, OpenGL/EGL, Fontconfig, PulseAudio/ALSA, udev, libdecor, etc.); `.rpm` uses automatic dependency discovery; `.AppImage` uses the host's desktop graphics/audio libraries and is intended for standard desktop distributions
   - **macOS**: universal `.dmg` (contains arm64 and x86_64; ad-hoc signed, not notarized; may need to be allowed in Privacy & Security on first launch)
+  - Windows ARMv7 is not supported by Godot 4.8 official export templates; ARMv7 desktop targets are covered by Linux ARMhf
 
-Local export presets live in [`export_presets.cfg`](export_presets.cfg) (Linux / Windows Desktop / macOS); CI helper scripts live in `tools/ci/`.
+Local export presets live in [`export_presets.cfg`](export_presets.cfg) (Linux / Linux ARM64 / Linux ARM32 / Windows Desktop / Windows Desktop ARM64 / macOS); CI helper scripts live in `tools/ci/`.
 
 ## License
 

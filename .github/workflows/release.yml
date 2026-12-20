@@ -165,29 +165,50 @@ jobs:
           $version = $env:VERSION
           python tools/ci/apply_version.py $env:VERSION
           if ($LASTEXITCODE -ne 0) { throw "版本注入失败：$LASTEXITCODE" }
-          New-Item -ItemType Directory -Force -Path 'build/windows/package', 'dist' | Out-Null
+          New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
           & $env:GODOT_BIN --headless --path . --import
           if ($LASTEXITCODE -ne 0) { throw "Godot 资源导入失败：$LASTEXITCODE" }
-          & $env:GODOT_BIN --headless --path . --export-release 'Windows Desktop' (Join-Path (Get-Location) 'build/windows/CyanBideYourTime.exe')
-          if ($LASTEXITCODE -ne 0) { throw "Godot 导出失败：$LASTEXITCODE" }
-          if (-not (Test-Path 'build/windows/CyanBideYourTime.exe')) { throw 'Windows 导出失败' }
-          Copy-Item 'build/windows/CyanBideYourTime.exe' 'build/windows/package/CyanBideYourTime.exe'
-          Copy-Item 'LICENSE', 'LICENSE-ASSETS', 'README.md', 'FAN_CONTENT_POLICY.md' -Destination 'build/windows/package'
-          Compress-Archive -Path 'build/windows/package/*' -DestinationPath "dist/CyanBideYourTime-$version-windows-x86_64.zip" -Force
-          Copy-Item 'build/windows/CyanBideYourTime.exe' "dist/CyanBideYourTime-$version-windows-x86_64.exe"
+          function Export-Target([string]$preset, [string]$arch) {
+            $dir = "build/windows/$arch"
+            New-Item -ItemType Directory -Force -Path $dir, "$dir/package" | Out-Null
+            $exe = Join-Path $dir 'CyanBideYourTime.exe'
+            & $env:GODOT_BIN --headless --path . --export-release $preset (Join-Path (Get-Location) $exe)
+            if ($LASTEXITCODE -ne 0) { throw "Godot 导出失败：$arch ($LASTEXITCODE)" }
+            if (-not (Test-Path $exe)) { throw "Windows 导出失败：$arch" }
+            Copy-Item $exe "$dir/package/CyanBideYourTime.exe"
+            Copy-Item 'LICENSE', 'LICENSE-ASSETS', 'README.md', 'FAN_CONTENT_POLICY.md' -Destination "$dir/package"
+            Compress-Archive -Path "$dir/package/*" -DestinationPath "dist/CyanBideYourTime-$version-windows-$arch.zip" -Force
+            Copy-Item $exe "dist/CyanBideYourTime-$version-windows-$arch.exe"
+          }
+          Export-Target 'Windows Desktop' 'x86_64'
+          Export-Target 'Windows Desktop ARM64' 'arm64'
 
-      - name: 上传 Windows 可执行文件
+      - name: 上传 Windows x86_64 可执行文件
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-exe
+          name: windows-x86_64-exe
           path: dist/CyanBideYourTime-*-windows-x86_64.exe
           if-no-files-found: error
 
-      - name: 上传 Windows 压缩包
+      - name: 上传 Windows x86_64 压缩包
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-zip
+          name: windows-x86_64-zip
           path: dist/CyanBideYourTime-*-windows-x86_64.zip
+          if-no-files-found: error
+
+      - name: 上传 Windows ARM64 可执行文件
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-arm64-exe
+          path: dist/CyanBideYourTime-*-windows-arm64.exe
+          if-no-files-found: error
+
+      - name: 上传 Windows ARM64 压缩包
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-arm64-zip
+          path: dist/CyanBideYourTime-*-windows-arm64.zip
           if-no-files-found: error
 
   linux:
@@ -223,35 +244,85 @@ jobs:
           python3 tools/ci/apply_version.py "$VERSION"
           "$GODOT_BIN" --headless --path . --import
           mkdir -p build/linux
-          "$GODOT_BIN" --headless --path . --export-release "Linux" "$PWD/build/linux/cyan-bide-your-time.x86_64"
-          test -x build/linux/cyan-bide-your-time.x86_64
+          "$GODOT_BIN" --headless --path . --export-release "Linux" "$PWD/build/linux/cyan-bide-your-time-x86_64"
+          "$GODOT_BIN" --headless --path . --export-release "Linux ARM64" "$PWD/build/linux/cyan-bide-your-time-arm64"
+          "$GODOT_BIN" --headless --path . --export-release "Linux ARM32" "$PWD/build/linux/cyan-bide-your-time-armhf"
+          test -x build/linux/cyan-bide-your-time-x86_64
+          test -x build/linux/cyan-bide-your-time-arm64
+          test -x build/linux/cyan-bide-your-time-armhf
 
       - name: 打包 AppImage、deb 与 rpm
         env:
           VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
-          bash tools/ci/package_linux.sh "$VERSION" "$PWD/build/linux/cyan-bide-your-time.x86_64" "$PWD/dist"
+          for pair in "x86_64:cyan-bide-your-time-x86_64" "arm64:cyan-bide-your-time-arm64" "armhf:cyan-bide-your-time-armhf"; do
+            arch="${pair%%:*}"
+            binary="${pair#*:}"
+            bash tools/ci/package_linux.sh "$VERSION" "$PWD/build/linux/$binary" "$PWD/dist" "$arch"
+          done
 
-      - name: 上传 AppImage 产物
+      - name: 上传 Linux x86_64 AppImage 产物
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-appimage
-          path: dist/*.AppImage
+          name: linux-x86_64-appimage
+          path: dist/CyanBideYourTime-*-linux-x86_64.AppImage
           if-no-files-found: error
 
-      - name: 上传 deb 产物
+      - name: 上传 Linux x86_64 deb 产物
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-deb
-          path: dist/*.deb
+          name: linux-x86_64-deb
+          path: dist/cyan-bide-your-time_*_amd64.deb
           if-no-files-found: error
 
-      - name: 上传 rpm 产物
+      - name: 上传 Linux x86_64 rpm 产物
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux-rpm
-          path: dist/*.rpm
+          name: linux-x86_64-rpm
+          path: dist/cyan-bide-your-time-*-1.x86_64.rpm
+          if-no-files-found: error
+
+      - name: 上传 Linux ARM64 AppImage 产物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-arm64-appimage
+          path: dist/CyanBideYourTime-*-linux-arm64.AppImage
+          if-no-files-found: error
+
+      - name: 上传 Linux ARM64 deb 产物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-arm64-deb
+          path: dist/cyan-bide-your-time_*_arm64.deb
+          if-no-files-found: error
+
+      - name: 上传 Linux ARM64 rpm 产物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-arm64-rpm
+          path: dist/cyan-bide-your-time-*-1.aarch64.rpm
+          if-no-files-found: error
+
+      - name: 上传 Linux ARMhf AppImage 产物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-armhf-appimage
+          path: dist/CyanBideYourTime-*-linux-armhf.AppImage
+          if-no-files-found: error
+
+      - name: 上传 Linux ARMhf deb 产物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-armhf-deb
+          path: dist/cyan-bide-your-time_*_armhf.deb
+          if-no-files-found: error
+
+      - name: 上传 Linux ARMhf rpm 产物
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-armhf-rpm
+          path: dist/cyan-bide-your-time-*-1.armv7hl.rpm
           if-no-files-found: error
 
   macos:
