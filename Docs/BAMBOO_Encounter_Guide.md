@@ -321,7 +321,7 @@ var DATA := {
 ### 4-3. 接入前要核对的范围
 
 - **扣物品会移动槽位。** [背包移除](<../AutoLoad/GameData/game_data.gd>)用 `remove_at()` 后补回空槽，后续物品左移，容量计数重新计算。入口通过 `remove_inventory_item(item)` 按对象引用移除，不依赖移除后的槽位编号；Bamboo 仍会更新自己的试用物品引用。
-- **物品身份按对象引用传递。** [战斗菜单](<../Scenes/Battle/Menu/battle_menu_info.gd>)根据背包里的物品对象填充选项，确认时把选中的 `BaseItem` 直接传给 `item_dialog()`，入口按对象引用查找槽位并移除，同名物品不会误操作第一件；[存档](<../AutoLoad/GameData/game_data.gd>)按槽保存 `_get_id()` 的字符串，读档用 [ItemDB](<../AutoLoad/ItemDataBase/item_db.gd>)重建并压缩到连续槽位。ID 用来识别和恢复物品，不能拿它当新效果的选择条件。
+- **物品身份按对象引用传递。** [战斗菜单](<../Scenes/Battle/Menu/battle_menu_info.gd>)根据背包里的物品对象填充选项，确认时把选中的 `BaseItem` 直接传给 `item_dialog()`，入口按对象引用查找槽位并移除，同名物品不会误操作第一件；[存档](<../AutoLoad/GameData/game_data.gd>)按槽保存 `_get_id()` 的字符串，读档用 [ItemDB](<../AutoLoad/ItemDataBase/item_db.gd>)按原槽位重建并保留空洞（界面通过有效槽位列表访问物品）。ID 用来识别和恢复物品，不能拿它当新效果的选择条件。
 - **已有回血入口不等于全体迁移。** [星光糖](<../Scripts/Items/ItemStarCandy.gd>)回血 8 并写文案；[派](<../Scripts/Items/ItemPie.gd>)回复 99 HP 并写文案；[XR](<../Scripts/Items/ItemXR.gd>)的使用无回血。它们都不再自行移除物品，而是由入口按 `used_text` 是否非空统一移除。
 - **共享的只有能共享的规则。** 回血以外的消耗、内容物奖励、状态能力、次数限制或取消消耗，目前没有统一的声明式结算系统；不要把 `effects` 写成另一套“任意效果表”。以后确实需要新的机制，再另做有明确参数和边界的公共逻辑；不必因为有了新物品就复制旧函数，也不必为了消除一个分支提前引入整套框架。
 

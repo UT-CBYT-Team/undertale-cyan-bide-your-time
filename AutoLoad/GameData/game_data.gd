@@ -10,7 +10,9 @@ extends Node
 
 # 存档路径：user:// 由 Godot 映射到用户数据目录。
 const SAVE_PATH : String = "user://save.ini"
-# 损坏存档备份路径：只有玩家显式开始新游戏时才重命名原存档，防止直接覆盖。
+# 先写临时文件并验证可读，再替换正式存档，避免写入中断破坏旧存档。
+const SAVE_TMP_PATH : String = "user://save.ini.tmp"
+# 损坏存档备份路径前缀：只有玩家显式开始新游戏时才重命名原存档，防止直接覆盖。
 const CORRUPT_SAVE_BACKUP_PATH : String = "user://save.ini.corrupt"
 
 # 读档失败时发出，并保持 save_load_error / 覆盖保护直到显式调用 start_new_game()。
@@ -86,28 +88,11 @@ func _reset_containers() -> void:
 	player_telephone_capacity = 0
 
 
-# 把容器中的有效对象压缩到连续槽位（保持相对顺序），再重算已用容量；避免稀疏槽位与 UI 的 0..capacity-1 索引不一致。
+# 按当前数组中有效对象的数量重算已用容量计数；不移动槽位，保留调用方指定的栏位位置（UI 通过有效槽位列表遍历）。
 func _refresh_capacities() -> void:
-	_compact_container(player_inventory, player_max_inventory_capacity)
-	_compact_container(player_box_inventory, player_max_box_inventory_capacity)
-	_compact_container(player_telephone, player_max_telephone_capacity)
 	player_inventory_capacity = _count_valid(player_inventory)
 	player_box_inventory_capacity = _count_valid(player_box_inventory)
 	player_telephone_capacity = _count_valid(player_telephone)
-
-
-# 将有效对象移动到数组前部，其余位置补 null 并保持数组长度为 max_size。
-func _compact_container(items : Array, max_size : int) -> void:
-	var valid : Array = []
-	for item in items :
-		if is_instance_valid(item) :
-			valid.append(item)
-	if valid.size() > max_size :
-		valid.resize(max_size)
-	items.clear()
-	items.resize(max_size)
-	for i : int in valid.size() :
-		items[i] = valid[i]
 
 
 # 统计数组里有效（非 null 且未被释放）的对象数量。
@@ -119,7 +104,7 @@ func _count_valid(items : Array) -> int:
 	return count
 
 
-# 把当前数值、装备 ID、物品 ID、电话 ID 写入 INI；只有写入成功后才更新 previous_* 字段并返回 OK。
+# 把当前数值、装备 ID、物品 ID、电话 ID 写入临时 INI，验证可读后再替换正式存档；只有成功后才更新 previous_* 字段并返回 OK。
 func save_file() -> Error:
 	if _save_write_blocked :
 		push_warning("存档读取失败后的保护状态：请先处理损坏存档或调用 start_new_game() 再保存。")
@@ -154,10 +139,24 @@ func save_file() -> Error:
 		if is_instance_valid(player_telephone[i]) :
 			config.set_value("telephone", str(i), player_telephone[i]._get_id())
 	
-	var save_error : Error = config.save(SAVE_PATH)
-	if save_error != OK :
-		push_warning("保存存档失败：%s (%s)" % [error_string(save_error), SAVE_PATH])
-		return save_error
+	var dir : DirAccess = DirAccess.open("user://")
+	if dir == null :
+		return ERR_FILE_CANT_OPEN
+	var write_error : Error = config.save(SAVE_TMP_PATH)
+	if write_error != OK :
+		dir.remove(SAVE_TMP_PATH.get_file())
+		push_warning("保存临时存档失败：%s (%s)" % [error_string(write_error), SAVE_TMP_PATH])
+		return write_error
+	var verify_config : ConfigFile = ConfigFile.new()
+	if verify_config.load(SAVE_TMP_PATH) != OK or !_is_valid_save_config(verify_config) :
+		dir.remove(SAVE_TMP_PATH.get_file())
+		push_warning("临时存档校验失败，已保留原存档。")
+		return ERR_FILE_CORRUPT
+	var rename_error : Error = dir.rename(SAVE_TMP_PATH.get_file(), SAVE_PATH.get_file())
+	if rename_error != OK :
+		dir.remove(SAVE_TMP_PATH.get_file())
+		push_warning("替换存档失败：%s (%s)" % [error_string(rename_error), SAVE_PATH])
+		return rename_error
 	
 	player_previous_name = player_name
 	player_previous_lv = player_lv
@@ -171,8 +170,8 @@ func is_save_write_blocked() -> bool:
 	return _save_write_blocked
 
 
-# 把玩家数值、装备与容器恢复为全新游戏默认值，并发放初始物品。
-func _reset_player_defaults() -> void:
+# 只重置玩家数值、上次存档信息与装备引用，不清空容器。
+func _reset_stats_to_defaults() -> void:
 	player_name = "ELENA"
 	player_lv = 1.0
 	player_maxhp = 20.0
@@ -190,21 +189,34 @@ func _reset_player_defaults() -> void:
 	player_previous_room = ""
 	player_armor = null
 	player_weapon = null
+
+
+# 把玩家数值、装备与容器恢复为全新游戏默认值，并发放初始物品。
+func _reset_player_defaults() -> void:
+	_reset_stats_to_defaults()
 	_reset_containers()
 	_grant_initial_items()
 
 
-# 显式开始新游戏：默认把现有存档（例如损坏存档）重命名为备份文件后重置全部玩家数据并解除保存保护。
+# 返回一个尚未占用的损坏存档备份路径，保留既有备份不删除。
+func _next_backup_path() -> String:
+	if !FileAccess.file_exists(CORRUPT_SAVE_BACKUP_PATH) :
+		return CORRUPT_SAVE_BACKUP_PATH
+	for i : int in range(1, 1000) :
+		var candidate : String = "%s.%d" % [CORRUPT_SAVE_BACKUP_PATH, i]
+		if !FileAccess.file_exists(candidate) :
+			return candidate
+	return "%s.%d" % [CORRUPT_SAVE_BACKUP_PATH, Time.get_ticks_usec()]
+
+
+# 显式开始新游戏：默认把现有存档（例如损坏存档）重命名为不覆盖既有备份的备份文件后重置全部玩家数据并解除保存保护。
 func start_new_game(backup_existing_save : bool = true) -> Error:
 	if backup_existing_save and FileAccess.file_exists(SAVE_PATH) :
 		var dir : DirAccess = DirAccess.open("user://")
 		if dir == null :
 			return ERR_FILE_CANT_OPEN
-		if FileAccess.file_exists(CORRUPT_SAVE_BACKUP_PATH) :
-			var remove_error : Error = dir.remove(CORRUPT_SAVE_BACKUP_PATH.get_file())
-			if remove_error != OK :
-				return remove_error
-		var rename_error : Error = dir.rename(SAVE_PATH.get_file(), CORRUPT_SAVE_BACKUP_PATH.get_file())
+		var backup_path : String = _next_backup_path()
+		var rename_error : Error = dir.rename(SAVE_PATH.get_file(), backup_path.get_file())
 		if rename_error != OK :
 			return rename_error
 	_reset_player_defaults()
@@ -228,15 +240,51 @@ func _read_string(config : ConfigFile, section : String, key : String, default_v
 	return default_value
 
 
-# 检查 ConfigFile 是否至少包含保存时必写的核心 info 字段；缺失视为损坏存档。
+# 检查字段是否为数值 / 字符串。
+func _is_number(value : Variant) -> bool:
+	return typeof(value) == TYPE_INT or typeof(value) == TYPE_FLOAT
+
+
+func _is_text(value : Variant) -> bool:
+	return typeof(value) == TYPE_STRING or typeof(value) == TYPE_STRING_NAME
+
+
+# 校验存档配置：保存时必写的全部 info 字段必须存在、类型正确且数值范围合法；容器中的 ID 必须是字符串。
 func _is_valid_save_config(config : ConfigFile) -> bool:
-	return config.has_section("info") \
-		and config.has_section_key("info", "name") \
-		and config.has_section_key("info", "hp") \
-		and config.has_section_key("info", "maxhp")
+	if !config.has_section("info") :
+		return false
+	for key : String in ["name", "lv", "maxhp", "hp", "exp", "next", "gold", "at", "df", "time", "room"] :
+		if !config.has_section_key("info", key) :
+			return false
+	var name_value = config.get_value("info", "name")
+	var room_value = config.get_value("info", "room")
+	if !_is_text(name_value) or !_is_text(room_value) :
+		return false
+	var maxhp_value = config.get_value("info", "maxhp")
+	if !_is_number(maxhp_value) or float(maxhp_value) <= 0.0 :
+		return false
+	var hp_value = config.get_value("info", "hp")
+	if !_is_number(hp_value) or float(hp_value) < 0.0 or float(hp_value) > float(maxhp_value) :
+		return false
+	var lv_value = config.get_value("info", "lv")
+	if !_is_number(lv_value) or float(lv_value) < 1.0 :
+		return false
+	for key : String in ["exp", "next", "gold", "at", "df", "time"] :
+		var value = config.get_value("info", key)
+		if !_is_number(value) or float(value) < 0.0 :
+			return false
+	for key : String in ["armor", "weapon"] :
+		if config.has_section_key("info", key) and !_is_text(config.get_value("info", key)) :
+			return false
+	for section : String in ["inventory", "box_inventory", "telephone"] :
+		if config.has_section(section) :
+			for key : String in config.get_section_keys(section) :
+				if !_is_text(config.get_value(section, key)) :
+					return false
+	return true
 
 
-# 读取 INI 并恢复玩家数据。没有存档时返回 OK 并保持当前状态；读档失败时记录错误、发出信号并阻止覆盖原存档，直到显式调用 start_new_game()。
+# 读取 INI 并恢复玩家数据。没有存档时返回 OK 并保持当前状态；读档失败（解析失败、字段缺失/类型或范围非法、存在无法识别的物品 ID）时记录错误、发出信号并阻止覆盖原存档，直到显式调用 start_new_game()。
 func load_file() -> Error:
 	if !FileAccess.file_exists(SAVE_PATH) :
 		save_load_error = OK
@@ -252,11 +300,13 @@ func load_file() -> Error:
 		push_warning("读取存档失败：%s (%s)。已阻止覆盖原存档，直到调用 start_new_game() 备份并开启新游戏。" % [error_string(load_error), SAVE_PATH])
 		save_load_failed.emit(load_error)
 		return load_error
+	# 先重置全部玩家字段与容器，避免缺失字段沿用本进程内存中的旧进度。
+	_reset_stats_to_defaults()
 	_reset_containers()
 	player_name = _read_string(config, "info", "name", player_name)
 	player_lv = _read_float(config, "info", "lv", player_lv)
-	player_maxhp = maxf(1.0, _read_float(config, "info", "maxhp", player_maxhp))
-	player_hp = clampf(_read_float(config, "info", "hp", player_hp), 0.0, player_maxhp)
+	player_maxhp = _read_float(config, "info", "maxhp", player_maxhp)
+	player_hp = _read_float(config, "info", "hp", player_hp)
 	player_exp = _read_float(config, "info", "exp", player_exp)
 	player_next = _read_float(config, "info", "next", player_next)
 	player_gold = _read_float(config, "info", "gold", player_gold)
@@ -270,35 +320,53 @@ func load_file() -> Error:
 	player_previous_time = player_time
 	player_previous_room = player_room
 	
+	var had_data_loss : bool = false
 	var armor_id : StringName = StringName(_read_string(config, "info", "armor", ""))
-	player_armor = ItemDB.new_instance(armor_id)
-	
+	if armor_id != &"" :
+		player_armor = ItemDB.new_instance(armor_id)
+		if player_armor == null :
+			had_data_loss = true
 	var weapon_id : StringName = StringName(_read_string(config, "info", "weapon", ""))
-	player_weapon = ItemDB.new_instance(weapon_id)
+	if weapon_id != &"" :
+		player_weapon = ItemDB.new_instance(weapon_id)
+		if player_weapon == null :
+			had_data_loss = true
 	
-	# 按保存的槽位顺序重建并压缩到连续槽位；无效 ID 跳过，避免留下空洞导致容量计数与 UI 索引空间不一致。
+	# 按保存的原槽位恢复（允许空洞）；无效 ID 记录数据损失并阻止覆盖原存档。
 	for i : int in player_inventory.size() :
 		var id : StringName = StringName(_read_string(config, "inventory", str(i), ""))
 		if id != &"" :
 			var item : BaseItem = ItemDB.new_instance(id)
 			if item != null :
-				add_inventory(item)
+				player_inventory[i] = item
+			else :
+				had_data_loss = true
 	
 	for i : int in player_box_inventory.size() :
 		var id : StringName = StringName(_read_string(config, "box_inventory", str(i), ""))
 		if id != &"" :
 			var item : BaseItem = ItemDB.new_instance(id)
 			if item != null :
-				add_box_inventory(item)
+				player_box_inventory[i] = item
+			else :
+				had_data_loss = true
 	
 	for i : int in player_telephone.size() :
 		var id : StringName = StringName(_read_string(config, "telephone", str(i), ""))
 		if id != &"" :
 			var telephone : BaseTelephone = TelephoneDB.new_instance(id)
 			if telephone != null :
-				add_telephone(telephone)
+				player_telephone[i] = telephone
+			else :
+				had_data_loss = true
 	
 	_refresh_capacities()
+	if had_data_loss :
+		save_load_error = ERR_FILE_CORRUPT
+		_save_write_blocked = true
+		push_warning("存档包含无法识别的物品/电话 ID，已保留原存档并阻止覆盖；请调用 start_new_game() 备份并开启新游戏。")
+		save_load_failed.emit(ERR_FILE_CORRUPT)
+		return ERR_FILE_CORRUPT
 	save_load_error = OK
 	_save_write_blocked = false
 	return OK

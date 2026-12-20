@@ -20,9 +20,11 @@ const SND_CONFIRM : AudioStream = preload("uid://bxw3hsmxibamf")
 const SND_CALL : AudioStream = preload("uid://c0unuc27lc02u")
 
 
-# selected 表示是否已经确认使用电话；call_select 是当前电话索引。
+# selected 表示是否已经确认使用电话；call_select 是当前有效电话列表的选中索引。
 var selected : bool = false
 var call_select : int = -1
+# 当前面板中有效电话所在的真实槽位（允许电话列表存在空洞）。
+var _valid_slots : Array[int] = []
 
 
 # 同步显示面板，重置选择状态，并用电话列表填充 VBoxContainer 中的 Label。
@@ -32,6 +34,7 @@ func ui_show() -> void:
 	call_select = 0
 	selected = false
 
+	_valid_slots.clear()
 	var labels : Array[Node] = v_box_container.get_children()
 	var index : int = 0
 	for label : Node in labels:
@@ -41,12 +44,15 @@ func ui_show() -> void:
 				if is_instance_valid(telephone) :
 					label.text = telephone._get_display_name()
 					label.visible = true
+					_valid_slots.append(index)
 				else:
 					label.visible = false
 			else:
 				label.visible = false
 			index += 1
-	call_player_ui_soul.position = Vector2(27.0, 46.0 + call_select * 32)
+	call_select = 0 if !_valid_slots.is_empty() else -1
+	var selected_slot : int = _valid_slots[call_select] if call_select >= 0 else 0
+	call_player_ui_soul.position = Vector2(27.0, 46.0 + selected_slot * 32)
 
 
 # 隐藏面板并发出 ui_hided 信号。
@@ -60,34 +66,32 @@ func _process(_delta: float) -> void:
 	if !visible or Engine.get_process_frames() <= _opened_frame :
 		return
 	if !selected :
-		var count : int = mini(GameData.player_telephone_capacity, GameData.player_telephone.size())
+		var count : int = _valid_slots.size()
 		if count <= 0 :
 			if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("confirm") :
 				ui_hide()
 			return
+		call_select = clampi(call_select, 0, count - 1)
 		if Input.is_action_just_pressed("up"):
-			call_select -= 1
-			if call_select <= -1 :
-				call_select = 0
-			else:
+			if call_select > 0 :
+				call_select -= 1
 				GlobalSoundPlayer.play_sound(SND_CHOOSE)
 		elif Input.is_action_just_pressed("down"):
-			call_select += 1
-			if call_select > count - 1:
-				call_select = count - 1
-			else:
+			if call_select < count - 1 :
+				call_select += 1
 				GlobalSoundPlayer.play_sound(SND_CHOOSE)
 		if Input.is_action_just_pressed("confirm"):
-			if call_select < 0 or call_select >= GameData.player_telephone.size() :
+			var slot : int = _valid_slots[call_select]
+			if slot < 0 or slot >= GameData.player_telephone.size() :
 				ui_hide()
 				return
-			var telephone : BaseTelephone = GameData.player_telephone[call_select]
+			var telephone : BaseTelephone = GameData.player_telephone[slot]
 			if !is_instance_valid(telephone) :
 				ui_hide()
 				return
 			selected = true
 			var text_list : Array[String] = []
-			telephone._used(call_select)
+			telephone._used(slot)
 			text_list = telephone.used_text
 			if !text_list.is_empty():
 				for i : String in text_list :
@@ -103,4 +107,5 @@ func _process(_delta: float) -> void:
 			GlobalSoundPlayer.play_sound(SND_CALL)
 		elif Input.is_action_just_pressed("cancel"):
 			ui_hide()
-		call_player_ui_soul.position = Vector2(27.0, 46.0 + call_select * 32)
+		var active_slot : int = _valid_slots[call_select] if call_select >= 0 and call_select < _valid_slots.size() else 0
+		call_player_ui_soul.position = Vector2(27.0, 46.0 + active_slot * 32)

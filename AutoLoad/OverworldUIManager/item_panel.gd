@@ -26,6 +26,8 @@ const CONFIRM : AudioStream = preload("uid://bxw3hsmxibamf")
 var selected : bool = false
 var item_select : int = -1
 var item_action_select : int = -1
+# 当前面板中有效物品所在的真实槽位（允许物品栏存在空洞）。
+var _valid_slots : Array[int] = []
 
 
 # 同步显示面板，重置两级选择状态，并用物品栏内容填充 Label。
@@ -36,6 +38,7 @@ func ui_show() -> void:
 	item_action_select = 0
 	selected = false
 
+	_valid_slots.clear()
 	var labels : Array[Node] = v_box_container.get_children()
 	var index : int = 0
 	for label : Node in labels:
@@ -45,12 +48,15 @@ func ui_show() -> void:
 				if is_instance_valid(item) :
 					label.text = item._get_display_name()
 					label.visible = true
+					_valid_slots.append(index)
 				else:
 					label.visible = false
 			else:
 				label.visible = false
 			index += 1
-	item_player_ui_soul.position = Vector2(27.0, 46.0 + item_select * 32)
+	item_select = 0 if !_valid_slots.is_empty() else -1
+	var selected_slot : int = _valid_slots[item_select] if item_select >= 0 else 0
+	item_player_ui_soul.position = Vector2(27.0, 46.0 + selected_slot * 32)
 
 
 # 隐藏面板并发出 ui_hided 信号。
@@ -64,26 +70,25 @@ func _process(_delta: float) -> void:
 	if !visible or Engine.get_process_frames() <= _opened_frame :
 		return
 	if !selected :
-		var capacity : int = mini(GameData.player_inventory_capacity, GameData.player_inventory.size())
+		var count : int = _valid_slots.size()
+		if count <= 0 :
+			if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("confirm") :
+				ui_hide()
+			return
+		item_select = clampi(item_select, 0, count - 1)
 		if Input.is_action_just_pressed("up"):
-			item_select -= 1
-			if item_select <= -1 :
-				item_select = 0
-			else:
+			if item_select > 0 :
+				item_select -= 1
 				GlobalSoundPlayer.play_sound(CHOOSE)
 		elif Input.is_action_just_pressed("down"):
-			item_select += 1
-			if item_select > capacity - 1:
-				item_select = maxi(capacity - 1, 0)
-			else:
+			if item_select < count - 1 :
+				item_select += 1
 				GlobalSoundPlayer.play_sound(CHOOSE)
 
-		item_player_ui_soul.position = Vector2(27.0, 46.0 + item_select * 32)
+		var current_slot : int = _valid_slots[item_select]
+		item_player_ui_soul.position = Vector2(27.0, 46.0 + current_slot * 32)
 
 		if Input.is_action_just_pressed("confirm"):
-			if capacity <= 0 or item_select < 0 or item_select >= GameData.player_inventory.size() \
-				or !is_instance_valid(GameData.player_inventory[item_select]) :
-				return
 			selected = true
 			GlobalSoundPlayer.play_sound(CONFIRM)
 		elif Input.is_action_just_pressed("cancel"):
@@ -113,25 +118,29 @@ func _process(_delta: float) -> void:
 		if Input.is_action_just_pressed("cancel"):
 			selected = false
 		elif Input.is_action_just_pressed("confirm"):
-			if item_select < 0 or item_select >= GameData.player_inventory.size() :
+			if item_select < 0 or item_select >= _valid_slots.size() :
 				OverworldUIManager.hide_menu_ui()
 				return
-			var item : BaseItem = GameData.player_inventory[item_select]
+			var slot : int = _valid_slots[item_select]
+			if slot < 0 or slot >= GameData.player_inventory.size() :
+				OverworldUIManager.hide_menu_ui()
+				return
+			var item : BaseItem = GameData.player_inventory[slot]
 			if !is_instance_valid(item) :
 				OverworldUIManager.hide_menu_ui()
 				return
 			var text_list : Array[String] = []
 			match item_action_select :
 				0:
-					item._used(item_select)
+					item._used(slot)
 					text_list = item.used_text
 					if !text_list.is_empty() :
 						GameData.remove_inventory_item(item)
 				1:
-					item._info(item_select)
+					item._info(slot)
 					text_list = item.info_text
 				2:
-					item._drop(item_select)
+					item._drop(slot)
 					text_list = item.drop_text
 					if !text_list.is_empty() :
 						GameData.remove_inventory_item(item)

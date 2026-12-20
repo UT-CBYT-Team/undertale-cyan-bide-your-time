@@ -58,6 +58,8 @@ var _item_slot : String = ""
 # 行动与物品网格的线性光标（0..3，按行优先：左上、右上、左下、右下）。
 var _action_cursor : int = 0
 var _item_cursor : int = 0
+# 当前战斗中有效物品所在的真实槽位（允许物品栏存在空洞）。
+var _item_slots : Array[int] = []
 # 流程标记：_turn_dialog/_turn_start 保证对应回调只触发一次；_skip 传给 TextTyper 强制快进；_attack_state 记录攻击阶段。
 var _turn_dialog : bool = false
 var _turn_start : bool = false
@@ -214,16 +216,16 @@ func _clear_container(container : Node) -> void:
 
 # 物品总页数：每页最多 4 个（两列各 2 行）。
 func _item_total_pages() -> int:
-	return maxi(1, ceili(float(GameData.player_inventory_capacity) / 4.0))
+	return maxi(1, ceili(float(_item_slots.size()) / 4.0))
 
 
 # 当前页实际包含的物品数量（0..4）。
 func _item_page_item_count() -> int:
 	var start : int = (item_page - 1) * 4
-	return clampi(GameData.player_inventory_capacity - start, 0, 4)
+	return clampi(_item_slots.size() - start, 0, 4)
 
 
-# 按当前页重建物品 Label 网格：偶数局部索引放第一列，奇数放第二列，每个 Label 下挂一个 Marker2D 作为灵魂定位点。
+# 按当前页重建物品 Label 网格：从有效槽位列表取物品；偶数局部索引放第一列，奇数放第二列，每个 Label 下挂一个 Marker2D 作为灵魂定位点。
 func _fill_item_page() -> void:
 	if !is_instance_valid(item_container_1) or !is_instance_valid(item_container_2) :
 		return
@@ -232,7 +234,7 @@ func _fill_item_page() -> void:
 	var start : int = (item_page - 1) * 4
 	var count : int = _item_page_item_count()
 	for local_index : int in count :
-		var slot : int = start + local_index
+		var slot : int = _item_slots[start + local_index]
 		if slot < 0 or slot >= GameData.player_inventory.size() :
 			continue
 		var item : BaseItem = GameData.player_inventory[slot]
@@ -259,7 +261,7 @@ func item_choice() -> void:
 	if !is_instance_valid(battle[0]) or !is_instance_valid(player[0]) :
 		return
 	if BattleData.get_button_state() == "ItemChoice" :
-		if GameData.player_inventory_capacity <= 0 :
+		if _item_slots.is_empty() :
 			item_control.visible = false
 			if Input.is_action_just_pressed("confirm") or Input.is_action_just_pressed("cancel") :
 				BattleData.set_button_state("Button")
@@ -280,20 +282,23 @@ func item_choice() -> void:
 		item_select = _item_cursor >> 1
 		item_page_label.text = "Page " + str(item_page)
 
+		var cursor_col : int = _item_cursor % 2
 		if Input.is_action_just_pressed("left") :
-			if _item_cursor > 0 :
+			# 水平移动保持所在行：仅从右列移到同行的左列；最左上角条目可回退上一页。
+			if cursor_col == 1 :
 				_item_cursor -= 1
 				GlobalSoundPlayer.play_sound(SND_CHOOSE)
-			elif item_page > 1 :
+			elif _item_cursor == 0 and item_page > 1 :
 				item_page -= 1
 				_fill_item_page()
 				_item_cursor = maxi(_item_page_item_count() - 1, 0)
 				GlobalSoundPlayer.play_sound(SND_CHOOSE)
 		elif Input.is_action_just_pressed("right") :
-			if _item_cursor < count - 1 :
+			# 水平移动保持所在行：仅从左列移到同行的右列；最后一个条目可进入下一页。
+			if cursor_col == 0 and _item_cursor + 1 < count :
 				_item_cursor += 1
 				GlobalSoundPlayer.play_sound(SND_CHOOSE)
-			elif item_page < total_pages :
+			elif _item_cursor == count - 1 and item_page < total_pages :
 				item_page += 1
 				_fill_item_page()
 				_item_cursor = 0
@@ -307,7 +312,10 @@ func item_choice() -> void:
 				_item_cursor += 2
 				GlobalSoundPlayer.play_sound(SND_CHOOSE)
 		elif Input.is_action_just_pressed("confirm") :
-			var slot : int = (item_page - 1) * 4 + _item_cursor
+			var slot_index : int = (item_page - 1) * 4 + _item_cursor
+			if slot_index < 0 or slot_index >= _item_slots.size() :
+				return
+			var slot : int = _item_slots[slot_index]
 			if slot < 0 or slot >= GameData.player_inventory.size() :
 				return
 			var item : BaseItem = GameData.player_inventory[slot]
@@ -337,11 +345,15 @@ func item_choice() -> void:
 		item_control.visible = false
 
 
-# 清空两个物品容器并重建第一页（最多 4 个）物品 Label。
+# 重建有效物品槽位列表、清空两个物品容器并重建第一页（最多 4 个）物品 Label。
 func item_load() -> void:
 	var battle : Array = get_tree().get_nodes_in_group("Battle")
 	if battle.is_empty() :
 		return
+	_item_slots.clear()
+	for slot : int in GameData.player_inventory.size() :
+		if is_instance_valid(GameData.player_inventory[slot]) :
+			_item_slots.append(slot)
 	item_page = 1
 	_item_cursor = 0
 	item_pos = 1
@@ -381,12 +393,15 @@ func enemy_action_choice() -> void:
 		else:
 			player[0].global_position = Vector2(72.0, 286.0)
 
+		var action_col : int = _action_cursor % 2
 		if Input.is_action_just_pressed("left") :
-			if _action_cursor > 0 :
+			# 水平移动保持所在行：仅从右列移到同行的左列。
+			if action_col == 1 :
 				_action_cursor -= 1
 				GlobalSoundPlayer.play_sound(SND_CHOOSE)
 		elif Input.is_action_just_pressed("right") :
-			if _action_cursor < action_count - 1 :
+			# 水平移动保持所在行：仅从左列移到同行的右列（右侧条目存在时）。
+			if action_col == 0 and _action_cursor + 1 < action_count :
 				_action_cursor += 1
 				GlobalSoundPlayer.play_sound(SND_CHOOSE)
 		elif Input.is_action_just_pressed("up") :

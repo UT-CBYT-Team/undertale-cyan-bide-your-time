@@ -52,9 +52,9 @@ func _reset_overlays() -> void:
 func _switch_to_packed(packed : PackedScene) -> Error:
 	if packed == null :
 		return Error.FAILED
-	_reset_overlays()
 	var result : Error = get_tree().change_scene_to_packed(packed)
 	if result == OK :
+		_reset_overlays()
 		current_scene = packed
 		_spawn_reset_frames = 2
 	return result
@@ -77,17 +77,34 @@ func goto_scene_packed(packed : PackedScene) -> Error:
 	return _switch_to_packed(packed)
 
 
-# 实际播放切场景动画：可选淡入，切场景，再可选淡出。调用方负责维护 animation_playing 锁；返回切场景结果。
+# 播放一段过渡动画并等待结束；动画缺失时立即返回，循环/异常动画按长度 + 0.5 秒超时停止，避免永久锁死切场景。
+func _play_animation_and_wait(anim_name : String) -> void:
+	if !is_instance_valid(animation_player) or !animation_player.has_animation(anim_name) :
+		push_warning("切场景动画缺失：" + anim_name)
+		return
+	var animation : Animation = animation_player.get_animation(anim_name)
+	var max_duration_ms : int = int(maxf(0.1, (animation.length if animation != null else 0.0) + 0.5) * 1000.0)
+	var start_ms : int = Time.get_ticks_msec()
+	animation_player.play(anim_name)
+	while animation_player.is_playing() and Time.get_ticks_msec() - start_ms < max_duration_ms :
+		await get_tree().process_frame
+	if animation_player.is_playing() :
+		push_warning("切场景动画超时（可能为循环动画）：" + anim_name)
+		animation_player.stop()
+
+
+# 实际播放切场景动画：可选淡入，切场景，再可选淡出。调用方负责维护 animation_playing 锁；返回切场景结果，失败时淡出恢复画面。
 func _play_scene_change(packed : PackedScene, in_anim : bool, out_anim : bool) -> Error:
 	if in_anim :
-		animation_player.play("change_scene_in")
-		await animation_player.animation_finished
+		await _play_animation_and_wait("change_scene_in")
 	var result : Error = _switch_to_packed(packed)
 	if result != OK :
+		# 切场景失败时旧场景仍在，需要淡出遮罩恢复可见；叠加层未被重置，保持原样。
+		if in_anim :
+			await _play_animation_and_wait("change_scene_out")
 		return result
 	if out_anim :
-		animation_player.play("change_scene_out")
-		await animation_player.animation_finished
+		await _play_animation_and_wait("change_scene_out")
 	return OK
 
 
