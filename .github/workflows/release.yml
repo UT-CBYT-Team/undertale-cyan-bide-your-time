@@ -462,7 +462,19 @@ jobs:
           elif [ "${EVENT_NAME}" = "push" ]; then
             args+=(--verify-tag)
           fi
-          gh release create "${TAG}" dist/* "${args[@]}"
+          release_attempted="false"
+          cleanup_incomplete_release() {
+            local exit_code=$?
+            if [ "$exit_code" -ne 0 ] && [ "${release_attempted}" = "true" ]; then
+              echo "发布失败，撤回未完成的 Release ${TAG}" >&2
+              gh release delete "${TAG}" --repo "${GITHUB_REPOSITORY}" --yes >/dev/null 2>&1 || true
+            fi
+          }
+          trap cleanup_incomplete_release EXIT
+          release_attempted="true"
+          # 先创建草稿 Release 上传全部资产，成功后再正式发布；中途失败由 trap 删除草稿，避免半成品阻塞重试。
+          gh release create "${TAG}" dist/* "${args[@]}" --draft
+          gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" --draft=false
           # 发布后再次校验 tag 最终指向，防止创建窗口期间 tag 被移动导致 Release 与构建提交不一致。
           final_info="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${TAG}" "refs/tags/${TAG}^{}")"
           final_tag="$(printf '%s\n' "$final_info" | awk -v ref="refs/tags/${TAG}" '$2 == ref { print $1 }')"
@@ -470,6 +482,6 @@ jobs:
           final_commit="${final_peeled:-$final_tag}"
           if [ "$final_commit" != "${GITHUB_SHA}" ]; then
             echo "发布后校验失败：tag ${TAG} 指向 ${final_commit}，期望 ${GITHUB_SHA}；正在撤回 Release" >&2
-            gh release delete "${TAG}" --repo "${GITHUB_REPOSITORY}" --yes || true
             exit 1
           fi
+          release_attempted="false"

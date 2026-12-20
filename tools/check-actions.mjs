@@ -83,6 +83,19 @@ function resolveLocalActionMeta(uses, context) {
   return real;
 }
 
+// 校验步骤中的 actions/checkout 必须禁用凭据持久化；用于工作流 job 步骤与本地复合 action 元数据。
+function assertCheckoutCredentials(steps, context) {
+  for (const step of steps ?? []) {
+    if (typeof step?.uses === 'string' && step.uses.startsWith('actions/checkout@')) {
+      assert.equal(
+        step.with?.['persist-credentials'],
+        false,
+        `${context}: actions/checkout 必须设置 persist-credentials: false`,
+      );
+    }
+  }
+}
+
 // 校验单个 uses 引用；./ 本地 action 会递归解析其元数据中的 uses，防止复合 action 绕过固定 SHA 检查。
 function checkUsesReference(uses, context) {
   if (uses.startsWith('./')) {
@@ -92,6 +105,7 @@ function checkUsesReference(uses, context) {
     const metaRel = path.relative(ROOT, metaPath).split(path.sep).join('/');
     const metaDoc = parse(fs.readFileSync(metaPath, 'utf8'));
     assert.ok(metaDoc && typeof metaDoc === 'object', `${metaRel}: action 元数据 YAML 解析失败`);
+    assertCheckoutCredentials(metaDoc.runs?.steps, metaRel);
     walkUses(metaDoc, (nestedUses) => checkUsesReference(nestedUses, `${metaRel}（被 ${context} 引用）`));
     return;
   }
@@ -154,15 +168,7 @@ function checkWorkflow(relPath) {
         );
       }
     }
-    for (const step of job.steps ?? []) {
-      if (typeof step.uses === 'string' && step.uses.startsWith('actions/checkout@')) {
-        assert.equal(
-          step.with?.['persist-credentials'],
-          false,
-          `${relPath}: job ${jobId} 的 actions/checkout 必须设置 persist-credentials: false`,
-        );
-      }
-    }
+    assertCheckoutCredentials(job.steps, `${relPath}: job ${jobId}`);
   }
 
   walkUses(doc, (uses) => checkUsesReference(uses, relPath));
