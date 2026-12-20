@@ -16,6 +16,8 @@ const SAVE_TMP_PATH : String = "user://save.ini.tmp"
 const CORRUPT_SAVE_BACKUP_PATH : String = "user://save.ini.corrupt"
 # 替换正式存档时的临时旧档路径：先备份旧档再重命名新档，兼容不支持覆盖式重命名的平台。
 const SAVE_BAK_PATH : String = "user://save.ini.bak"
+# 存档文件大小上限（字节）：避免解析超大存档耗尽内存或导致启动卡顿。
+const MAX_SAVE_FILE_BYTES : int = 64 * 1024
 
 # 读档失败时发出，并保持 save_load_error / 覆盖保护直到显式调用 start_new_game()。
 signal save_load_failed(error: Error)
@@ -338,12 +340,45 @@ func _is_valid_save_config(config : ConfigFile) -> bool:
 	return true
 
 
-# 读取 INI 并恢复玩家数据。没有存档时返回 OK 并保持当前状态；读档失败（解析失败、字段缺失/类型或范围非法、存在无法识别的物品 ID）时记录错误、发出信号并阻止覆盖原存档，直到显式调用 start_new_game()。
+# 读取 INI 并恢复玩家数据。没有存档时返回 OK 并保持当前状态；若存在未完成替换留下的备份则先恢复它；读档失败（解析失败、超大文件、字段缺失/类型或范围非法、存在无法识别的物品 ID）时记录错误、发出信号并阻止覆盖原存档，直到显式调用 start_new_game()。
 func load_file() -> Error:
 	if !FileAccess.file_exists(SAVE_PATH) :
-		save_load_error = OK
-		_save_write_blocked = false
-		return OK
+		if !FileAccess.file_exists(SAVE_BAK_PATH) :
+			save_load_error = OK
+			_save_write_blocked = false
+			return OK
+		# 上次替换存档在旧档改名后、新档安装前中断：恢复备份，避免把旧进度当新游戏并让后续保存删除唯一备份。
+		var restore_dir : DirAccess = DirAccess.open("user://")
+		if restore_dir == null :
+			save_load_error = ERR_FILE_CANT_OPEN
+			_save_write_blocked = true
+			push_warning("恢复备份存档失败：无法打开用户目录。")
+			save_load_failed.emit(ERR_FILE_CANT_OPEN)
+			return ERR_FILE_CANT_OPEN
+		var restore_error : Error = restore_dir.rename(SAVE_BAK_PATH.get_file(), SAVE_PATH.get_file())
+		if restore_error != OK :
+			save_load_error = restore_error
+			_save_write_blocked = true
+			push_warning("恢复备份存档失败：%s (%s)" % [error_string(restore_error), SAVE_BAK_PATH])
+			save_load_failed.emit(restore_error)
+			return restore_error
+		push_warning("检测到未完成的存档替换，已从备份恢复原存档。")
+	var save_handle : FileAccess = FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if save_handle == null :
+		var open_error : Error = FileAccess.get_open_error()
+		save_load_error = open_error
+		_save_write_blocked = true
+		push_warning("读取存档失败：无法打开 %s (%s)" % [SAVE_PATH, error_string(open_error)])
+		save_load_failed.emit(open_error)
+		return open_error
+	if save_handle.get_length() > MAX_SAVE_FILE_BYTES :
+		save_handle.close()
+		save_load_error = ERR_FILE_CORRUPT
+		_save_write_blocked = true
+		push_warning("读取存档失败：文件超过大小上限 (%s)" % SAVE_PATH)
+		save_load_failed.emit(ERR_FILE_CORRUPT)
+		return ERR_FILE_CORRUPT
+	save_handle.close()
 	var config : ConfigFile = ConfigFile.new()
 	var load_error : Error = config.load(SAVE_PATH)
 	if load_error == OK and !_is_valid_save_config(config) :
@@ -480,9 +515,23 @@ func get_armor_name() -> String:
 	return "NONE"
 
 
-# 按槽位覆盖物品栏中的物品；索引必须落在数组范围内。
+# 物品离开物品栏或被替换时清除对应装备引用，避免出现“物品不在背包却仍生效/仍写回存档”的幽灵装备。
+func _clear_equipment_reference(item : BaseItem) -> void:
+	if !is_instance_valid(item) :
+		return
+	var item_id : StringName = item._get_id()
+	if is_instance_valid(player_armor) and (player_armor == item or player_armor._get_id() == item_id) :
+		player_armor = null
+	if is_instance_valid(player_weapon) and (player_weapon == item or player_weapon._get_id() == item_id) :
+		player_weapon = null
+
+
+# 按槽位覆盖物品栏中的物品；索引必须落在数组范围内；替换已装备物品时同步清除装备引用。
 func set_inventory(ind : int, item : BaseItem) -> void:
 	if ind >= 0 and ind < player_inventory.size() :
+		var previous : BaseItem = player_inventory[ind]
+		if is_instance_valid(previous) and previous != item :
+			_clear_equipment_reference(previous)
 		player_inventory[ind] = item
 		_refresh_capacities()
 
@@ -537,9 +586,11 @@ func add_telephone(telephone : BaseTelephone) -> Error:
 	return FAILED
 
 
-# 移除物品栏指定槽位；槽位无效或为空时不改动容量。函数名里的 form 是原代码拼写。
+# 移除物品栏指定槽位；槽位无效或为空时不改动容量；若移除的是已装备物品则同步清除装备引用。函数名里的 form 是原代码拼写。
 func remove_item_form_inventory(ind : int) -> void:
 	if ind >= 0 and ind < player_inventory.size() and is_instance_valid(player_inventory[ind]) :
+		var removed : BaseItem = player_inventory[ind]
+		_clear_equipment_reference(removed)
 		player_inventory.remove_at(ind)
 		player_inventory.resize(player_max_inventory_capacity)
 		_refresh_capacities()

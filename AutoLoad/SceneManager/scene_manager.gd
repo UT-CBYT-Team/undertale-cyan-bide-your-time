@@ -32,15 +32,18 @@ func _process(_delta : float) -> void:
 			spawn_id = -1
 
 
-# 通过 ResourceLoader 加载场景，支持 res:// 与 uid:// 路径；路径无效或不是 PackedScene 时返回 null。
+# 通过 ResourceLoader 加载场景，支持 res:// 与 uid:// 路径；路径无效或不是 PackedScene 时返回 null，并发出 scene_change_failed 供调用方或触发器感知。
 func _load_scene(path : String) -> PackedScene:
 	if path.is_empty() :
+		scene_change_failed.emit(Error.FAILED)
 		return null
 	if !ResourceLoader.exists(path) :
+		scene_change_failed.emit(Error.FAILED)
 		return null
 	var resource : Resource = load(path)
 	if resource is PackedScene :
 		return resource as PackedScene
+	scene_change_failed.emit(Error.FAILED)
 	return null
 
 

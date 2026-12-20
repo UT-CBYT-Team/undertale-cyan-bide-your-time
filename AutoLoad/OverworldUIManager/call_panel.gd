@@ -51,8 +51,9 @@ func ui_show() -> void:
 				label.visible = false
 			index += 1
 	call_select = 0 if !_valid_slots.is_empty() else -1
-	var selected_slot : int = _valid_slots[call_select] if call_select >= 0 else 0
-	call_player_ui_soul.position = Vector2(27.0, 46.0 + selected_slot * 32)
+	# 可见 Label 按有效槽位紧凑排列，光标按可见行索引（call_select）定位，而不是原始槽位编号。
+	var selected_row : int = call_select if call_select >= 0 else 0
+	call_player_ui_soul.position = Vector2(27.0, 46.0 + selected_row * 32)
 
 
 # 隐藏面板并发出 ui_hided 信号。
@@ -107,5 +108,5 @@ func _process(_delta: float) -> void:
 			GlobalSoundPlayer.play_sound(SND_CALL)
 		elif Input.is_action_just_pressed("cancel"):
 			ui_hide()
-		var active_slot : int = _valid_slots[call_select] if call_select >= 0 and call_select < _valid_slots.size() else 0
-		call_player_ui_soul.position = Vector2(27.0, 46.0 + active_slot * 32)
+		var active_row : int = call_select if call_select >= 0 and call_select < _valid_slots.size() else 0
+		call_player_ui_soul.position = Vector2(27.0, 46.0 + active_row * 32)
