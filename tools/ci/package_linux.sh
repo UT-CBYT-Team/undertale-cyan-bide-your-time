@@ -47,6 +47,30 @@ if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-
     echo "非法版本号：$VERSION" >&2
     exit 1
 fi
+# 将 SemVer 转为 Debian/RPM 兼容的版本号：预发布后缀改用 ~（排序低于正式版），
+# 构建元数据保留为 +；标识内的连字符替换为点，避免被 Debian 当作修订号分隔符。
+semver_to_native_version() {
+    local version="$1"
+    local build=""
+    if [[ "$version" == *+* ]]; then
+        build="${version#*+}"
+        version="${version%%+*}"
+    fi
+    local native="$version"
+    if [[ "$version" == *-* ]]; then
+        local core="${version%%-*}"
+        local pre="${version#*-}"
+        pre="${pre//-/.}"
+        native="${core}~${pre}"
+    fi
+    if [ -n "$build" ]; then
+        build="${build//-/.}"
+        native="${native}+${build}"
+    fi
+    printf '%s' "$native"
+}
+DEB_VERSION="$(semver_to_native_version "$VERSION")"
+RPM_VERSION="$(semver_to_native_version "$VERSION")"
 if [ ! -x "$BIN" ]; then
     echo "可执行文件不存在或不可执行：$BIN" >&2
     exit 1
@@ -128,7 +152,7 @@ copy_docs "$DEBROOT/usr/share/doc/$APP_ID"
 SIZE_KB=$(du -sk "$DEBROOT/usr" | cut -f1)
 cat > "$DEBROOT/DEBIAN/control" <<EOF
 Package: $APP_ID
-Version: $VERSION
+Version: $DEB_VERSION
 Section: games
 Priority: optional
 Architecture: $DEB_ARCH
@@ -138,10 +162,9 @@ Depends: $DEB_DEPENDS
 Description: $SUMMARY
  $DESCRIPTION
 EOF
-dpkg-deb --root-owner-group --build "$DEBROOT" "$OUTDIR/${APP_ID}_${VERSION}_${DEB_ARCH}.deb" >/dev/null
+dpkg-deb --root-owner-group --build "$DEBROOT" "$OUTDIR/${APP_ID}_${DEB_VERSION}_${DEB_ARCH}.deb" >/dev/null
 
-# 5) rpm（RPM 的 Version 字段不允许连字符，统一替换为下划线）
-RPM_VERSION="${VERSION//-/_}"
+# 5) rpm（Version 字段已由 semver_to_native_version 转为 ~ / + 形式，不含连字符）
 TOPDIR="$WORK/rpmbuild"
 mkdir -p "$TOPDIR/BUILD" "$TOPDIR/RPMS" "$TOPDIR/SOURCES" "$TOPDIR/SPECS" "$TOPDIR/SRPMS"
 cp "$BIN" "$TOPDIR/SOURCES/$APP_ID"
