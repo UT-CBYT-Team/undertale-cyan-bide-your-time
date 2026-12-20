@@ -220,7 +220,7 @@ def scan_large_blob(path: str, oid: str, exceptions: dict) -> list[str]:
     return errors
 
 
-def scan_blob(path: str, oid: str, exceptions: dict, seen: set[tuple[str, str]], reader=None) -> list[str]:
+def scan_blob(path: str, oid: str, exceptions: dict, seen: set[tuple[str, str]], reader=None, check_path: bool = True) -> list[str]:
     key = (path, oid)
     if key in seen:
         return []
@@ -237,7 +237,7 @@ def scan_blob(path: str, oid: str, exceptions: dict, seen: set[tuple[str, str]],
     if entry and hashlib.sha256(blob).hexdigest() == entry['sha256']:
         return []
     errors = []
-    if blocked_path(path):
+    if check_path and blocked_path(path):
         errors.append(path + ': sensitive-path')
     for rule, pattern in PATTERNS:
         match = pattern.search(blob)
@@ -265,11 +265,15 @@ def staged(exceptions: dict) -> list[str]:
             mode, oid, stage = info.split()
             if stage != b'0':
                 errors.append(path + ': 请先解决暂存区冲突')
-            elif mode in (b'120000', b'160000'):
+            elif mode == b'160000':
                 if blocked_path(path):
                     errors.append(path + ': sensitive-path (symlink/submodule)')
             else:
-                errors.extend(scan_blob(path, oid.decode('ascii'), exceptions, seen, reader))
+                is_symlink = mode == b'120000'
+                if is_symlink and blocked_path(path):
+                    errors.append(path + ': sensitive-path (symlink/submodule)')
+                # 符号链接的 blob 内容就是链接目标文本，也必须做凭据模式扫描，避免借链接目标泄露令牌。
+                errors.extend(scan_blob(path, oid.decode('ascii'), exceptions, seen, reader, check_path=not is_symlink))
     except Exception:
         primary_error = True
         raise
@@ -326,14 +330,17 @@ def pushed(lines: bytes, exceptions: dict) -> list[str]:
                     raise ValueError('Git 文件差异返回无效结果')
                 _, mode, _, oid, _ = fields
                 path = os.fsdecode(entries[index + 1])
-                if mode in (b'120000', b'160000'):
+                if mode == b'160000':
                     if blocked_path(path):
                         errors.append(path + ': sensitive-path (symlink/submodule)')
                     continue
-                # 缓存包含本提交对该路径的精确例外，撤销例外后必须重新检查。
+                is_symlink = mode == b'120000'
+                if is_symlink and blocked_path(path):
+                    errors.append(path + ': sensitive-path (symlink/submodule)')
+                # 缓存包含本提交对该路径的精确例外，撤销例外后必须重新检查；符号链接目标同样需要凭据扫描。
                 key = (path, oid, json.dumps(commit_exceptions.get(path), sort_keys=True))
                 if key not in checked:
-                    checked[key] = scan_blob(path, oid.decode('ascii'), commit_exceptions, set(), reader)
+                    checked[key] = scan_blob(path, oid.decode('ascii'), commit_exceptions, set(), reader, check_path=not is_symlink)
                     errors.extend(checked[key])
     except Exception:
         primary_error = True

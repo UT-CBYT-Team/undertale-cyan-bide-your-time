@@ -65,6 +65,24 @@ jobs:
       publish: ${{ steps.plan.outputs.publish }}
       prerelease: ${{ steps.plan.outputs.prerelease }}
     steps:
+      - name: 检出仓库历史
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 校验标签提交位于默认分支历史
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
+          if ! git merge-base --is-ancestor HEAD "refs/remotes/origin/${DEFAULT_BRANCH}"; then
+            echo "发版标签 ${GITHUB_REF_NAME} 指向的提交不在 ${DEFAULT_BRANCH} 分支历史中，拒绝发布" >&2
+            exit 1
+          fi
+
       - name: 计算版本号与发版模式
         id: plan
         env:

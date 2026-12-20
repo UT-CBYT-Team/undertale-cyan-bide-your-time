@@ -51,6 +51,62 @@ function walkUses(node, callback) {
 
 let checkedWorkflows = 0;
 let checkedUses = 0;
+const checkedLocalActions = new Set();
+
+// 解析 ./ 本地 action 路径并返回其元数据文件；路径必须位于仓库内且存在 action.yml/action.yaml。
+function resolveLocalActionMeta(uses, context) {
+  const relativePath = uses.slice(2).replace(/\/+$/, '') || '.';
+  const rootReal = fs.realpathSync(ROOT);
+  const absolute = path.resolve(ROOT, relativePath);
+  assert.ok(
+    absolute === ROOT || absolute.startsWith(ROOT + path.sep),
+    `${context}: 本地 action 路径越界（${uses}）`,
+  );
+  assert.ok(fs.existsSync(absolute), `${context}: 本地 action 不存在（${uses}）`);
+  const real = fs.realpathSync(absolute);
+  assert.ok(
+    real === rootReal || real.startsWith(rootReal + path.sep),
+    `${context}: 本地 action 路径越界（${uses}）`,
+  );
+  const stat = fs.statSync(real);
+  if (stat.isDirectory()) {
+    for (const candidate of ['action.yml', 'action.yaml']) {
+      const metaPath = path.join(real, candidate);
+      if (fs.existsSync(metaPath) && fs.statSync(metaPath).isFile()) return metaPath;
+    }
+    assert.fail(`${context}: 本地 action 目录缺少 action.yml/action.yaml（${uses}）`);
+  }
+  assert.ok(
+    stat.isFile() && /\.ya?ml$/.test(real),
+    `${context}: 本地 action 必须指向目录或 action.yml/action.yaml（${uses}）`,
+  );
+  return real;
+}
+
+// 校验单个 uses 引用；./ 本地 action 会递归解析其元数据中的 uses，防止复合 action 绕过固定 SHA 检查。
+function checkUsesReference(uses, context) {
+  if (uses.startsWith('./')) {
+    const metaPath = resolveLocalActionMeta(uses, context);
+    if (checkedLocalActions.has(metaPath)) return;
+    checkedLocalActions.add(metaPath);
+    const metaRel = path.relative(ROOT, metaPath).split(path.sep).join('/');
+    const metaDoc = parse(fs.readFileSync(metaPath, 'utf8'));
+    assert.ok(metaDoc && typeof metaDoc === 'object', `${metaRel}: action 元数据 YAML 解析失败`);
+    walkUses(metaDoc, (nestedUses) => checkUsesReference(nestedUses, `${metaRel}（被 ${context} 引用）`));
+    return;
+  }
+  if (uses.startsWith('docker://')) {
+    assert.match(
+      uses,
+      /^docker:\/\/[^@\s]+@sha256:[0-9a-f]{64}$/,
+      `${context}: docker action 必须固定到 sha256 digest（${uses}）`,
+    );
+    checkedUses += 1;
+    return;
+  }
+  assert.match(uses, PINNED_ACTION_RE, `${context}: uses=${uses} 未固定到 40 位 commit SHA`);
+  checkedUses += 1;
+}
 
 function checkWorkflow(relPath) {
   const full = path.join(ROOT, relPath);
@@ -109,20 +165,7 @@ function checkWorkflow(relPath) {
     }
   }
 
-  walkUses(doc, (uses) => {
-    if (uses.startsWith('./')) return;
-    if (uses.startsWith('docker://')) {
-      assert.match(
-        uses,
-        /^docker:\/\/[^@\s]+@sha256:[0-9a-f]{64}$/,
-        `${relPath}: docker action 必须固定到 sha256 digest（${uses}）`,
-      );
-      checkedUses += 1;
-      return;
-    }
-    assert.match(uses, PINNED_ACTION_RE, `${relPath}: uses=${uses} 未固定到 40 位 commit SHA`);
-    checkedUses += 1;
-  });
+  walkUses(doc, (uses) => checkUsesReference(uses, relPath));
 
   checkedWorkflows += 1;
 }
@@ -150,5 +193,5 @@ if (fs.existsSync(templateWorkflowsDir)) {
 }
 
 console.log(
-  `[check:actions] OK: ${checkedWorkflows} workflows, ${checkedUses} pinned action references, job names, permissions/concurrency/timeouts verified.`,
+  `[check:actions] OK: ${checkedWorkflows} workflows, ${checkedUses} pinned action references, ${checkedLocalActions.size} local action metadata files, job names, permissions/concurrency/timeouts verified.`,
 );
