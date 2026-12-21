@@ -29,6 +29,8 @@ PATTERNS = [
 BEGIN = '# repo-maintenance-guard: begin'
 END = '# repo-maintenance-guard: end'
 GIT_TIMEOUT_SECONDS = 30
+# 只有明确批准的公开测试夹具目录可以使用哈希例外；该限制在代码中强制执行，不依赖例外清单自身约束。
+PUBLIC_FIXTURE_PREFIXES = ('conformance/', 'tests/fixtures/', 'test/fixtures/')
 
 
 def git(*args: str, data: bytes | None = None, check: bool = True, timeout: int | float = GIT_TIMEOUT_SECONDS) -> bytes:
@@ -158,6 +160,16 @@ class ObjectBatch:
                 process.wait(timeout=5)
 
 
+def public_fixture_path(path: str) -> bool:
+    """仅允许明确批准的公开测试夹具路径使用哈希例外，拒绝越界或非夹具路径。"""
+    normalized = path.replace('\\', '/')
+    if normalized.startswith('/') or normalized.startswith('./'):
+        return False
+    if any(part in ('', '.', '..') for part in normalized.split('/')):
+        return False
+    return any(normalized.startswith(prefix) for prefix in PUBLIC_FIXTURE_PREFIXES)
+
+
 def allowlist(root: Path, revision: str = '', reader=None) -> dict:
     # 例外来自即将提交的 index 或待推送的提交；未暂存工作区不能放宽检查。
     mode_check = git('ls-tree', revision, '.repo-security-allowlist.json', check=False) if revision else git('ls-files', '--stage', '--', '.repo-security-allowlist.json', check=False)
@@ -174,7 +186,9 @@ def allowlist(root: Path, revision: str = '', reader=None) -> dict:
             raise ValueError('安全例外清单格式无效')
         if blocked_path(key):
             raise ValueError('安全例外清单不得包含敏感路径：' + key)
-        if not re.fullmatch(r'[0-9a-f]{64}', str(value.get('sha256', ''))) or not value.get('reason'):
+        if not public_fixture_path(key):
+            raise ValueError('安全例外只允许公开测试夹具路径：' + key)
+        if not re.fullmatch(r'[0-9a-f]{64}', str(value.get('sha256', ''))) or not isinstance(value.get('reason'), str) or not value['reason'].strip():
             raise ValueError('安全例外须包含精确 sha256 与 reason；不支持通配符')
     return data
 
@@ -218,7 +232,7 @@ def scan_large_blob(path: str, oid: str, exceptions: dict) -> list[str]:
     # 敏感路径属于绝对禁止规则，不接受允许列表豁免；先于哈希例外记录。
     if blocked_path(path):
         errors.append(path + ': sensitive-path')
-    entry = exceptions.get(path)
+    entry = exceptions.get(path) if public_fixture_path(path) else None
     if not (entry and hasher.hexdigest() == entry['sha256']):
         errors.extend(found_errors)
     return errors
@@ -241,7 +255,7 @@ def scan_blob(path: str, oid: str, exceptions: dict, seen: set[tuple[str, str]],
     # 敏感路径属于绝对禁止规则，不接受允许列表豁免；先于哈希例外记录。
     if check_path and blocked_path(path):
         errors.append(path + ': sensitive-path')
-    entry = exceptions.get(path)
+    entry = exceptions.get(path) if public_fixture_path(path) else None
     if entry and hashlib.sha256(blob).hexdigest() == entry['sha256']:
         return errors
     for rule, pattern in PATTERNS:

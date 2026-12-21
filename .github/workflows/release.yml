@@ -455,35 +455,42 @@ jobs:
             echo "tag push 事件但远端未找到 tag ${TAG}" >&2
             exit 1
           fi
-          args=(--repo "${GITHUB_REPOSITORY}" --title "${VERSION}" --generate-notes)
+          release_marker="<!-- cbyt-release:${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT}:${GITHUB_SHA} -->"
+          args=(--repo "${GITHUB_REPOSITORY}" --title "${VERSION}" --generate-notes --notes "${release_marker}")
           if [ "${PRERELEASE}" = "true" ]; then args+=(--prerelease); fi
           if [ -z "$remote_tag" ]; then
             args+=(--target "${GITHUB_SHA}")
           elif [ "${EVENT_NAME}" = "push" ]; then
             args+=(--verify-tag)
           fi
-          release_created="false"
           release_id=""
           cleanup_incomplete_release() {
             local exit_code=$?
-            if [ "$exit_code" -eq 0 ] || [ "${release_created}" != "true" ]; then
+            if [ "$exit_code" -eq 0 ]; then
               return
             fi
-            if [ -n "${release_id}" ]; then
-              local current_id=""
-              current_id="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json databaseId --jq '.databaseId' 2>/dev/null || true)"
-              if [ "${current_id}" != "${release_id}" ]; then
-                echo "发布失败，但 Release ${TAG} 已不属于本次任务，跳过清理" >&2
-                return
-              fi
+            local current_id=""
+            local current_body=""
+            current_id="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json databaseId --jq '.databaseId' 2>/dev/null || true)"
+            current_body="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json body --jq '.body' 2>/dev/null || true)"
+            if [ -z "${current_id}" ] || [ -z "${current_body}" ]; then
+              echo "发布失败，但无法确认 Release ${TAG} 的 ID 或内容，跳过清理" >&2
+              return
+            fi
+            if [ -n "${release_id}" ] && [ "${current_id}" != "${release_id}" ]; then
+              echo "发布失败，但 Release ${TAG} 已不属于本次任务，跳过清理" >&2
+              return
+            fi
+            if ! printf '%s' "${current_body}" | grep -Fq -- "${release_marker}"; then
+              echo "发布失败，但 Release ${TAG} 不是本次任务创建的，跳过清理" >&2
+              return
             fi
             echo "发布失败，撤回本次创建的 Release ${TAG}" >&2
             gh release delete "${TAG}" --repo "${GITHUB_REPOSITORY}" --yes >/dev/null 2>&1 || true
           }
           trap cleanup_incomplete_release EXIT
-          # 先创建草稿 Release 上传全部资产，成功后再正式发布；仅在本次任务成功创建后才允许清理，避免误删竞争发布。
+          # 先创建草稿 Release 上传全部资产（说明中预置本次运行标记，失败时可确认归属），成功后再正式发布。
           gh release create "${TAG}" dist/* "${args[@]}" --draft
-          release_created="true"
           release_id="$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json databaseId --jq '.databaseId' 2>/dev/null || true)"
           if [ -z "${release_id}" ]; then
             echo "无法确认本次创建的 Release 标识：${TAG}" >&2
@@ -499,4 +506,3 @@ jobs:
             echo "发布后校验失败：tag ${TAG} 指向 ${final_commit}，期望 ${GITHUB_SHA}；正在撤回 Release" >&2
             exit 1
           fi
-          release_created="false"

@@ -45,7 +45,7 @@ git config core.hooksPath tools/repo_maintenance_hooks
 git config commit.template .gitmessage.txt
 ```
 
-守卫在 `pre-commit` 扫描暂存内容中的疑似凭证与敏感路径、在 `commit-msg` 校验 Conventional Commits 标题、在 `pre-push` 复核待推送提交；**不校验 Co-Authored-By 尾注**。确属公开测试夹具的误报，可在 `.repo-security-allowlist.json` 中按精确 sha256 登记例外并写明 `reason`。
+守卫在 `pre-commit` 扫描暂存内容中的疑似凭证与敏感路径、在 `commit-msg` 校验 Conventional Commits 标题、在 `pre-push` 复核待推送提交；**不校验 Co-Authored-By 尾注**。确属公开测试夹具的误报（仅限 `conformance/`、`tests/fixtures/`、`test/fixtures/` 路径），可在 `.repo-security-allowlist.json` 中按精确 sha256 登记例外并写明 `reason`。
 
 ## GitHub Actions 规范
 

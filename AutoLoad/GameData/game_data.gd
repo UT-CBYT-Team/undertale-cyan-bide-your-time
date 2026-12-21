@@ -25,6 +25,8 @@ const LEGACY_SAVE_FORMAT_VERSION : int = 1
 const SAVE_INFO_REQUIRED_KEYS = ["name", "lv", "maxhp", "hp", "exp", "next", "gold", "at", "df", "time", "room"]
 const SAVE_INFO_KNOWN_KEYS = ["name", "lv", "maxhp", "hp", "exp", "next", "gold", "at", "df", "time", "room", "armor", "weapon", "format_version"]
 const SAVE_CONTAINER_SECTIONS = ["inventory", "box_inventory", "telephone"]
+# 标题画面不累计游戏时长，只有实际游戏场景才计时。
+const TITLE_SCENE_PATH : String = "res://Scenes/Menu/menu.tscn"
 
 # 读档失败时发出，并保持 save_load_error / 覆盖保护直到显式调用 start_new_game()。
 signal save_load_failed(error: Error)
@@ -84,9 +86,21 @@ func _init() -> void:
 	player_telephone.resize(player_max_telephone_capacity)
 
 
-# 每帧累加游玩时间（秒），供存档界面显示。
+# 仅在非标题画面的游戏场景中累加游玩时间（秒），供存档界面显示。
 func _process(delta : float) -> void:
-	player_time += delta
+	if _is_playtime_active() :
+		player_time += delta
+
+
+# 当前场景处于实际游戏流程时计时；标题画面与尚未进入场景时不计时。
+func _is_playtime_active() -> bool:
+	var tree : SceneTree = get_tree()
+	if tree == null :
+		return false
+	var current : Node = tree.current_scene
+	if current == null :
+		return false
+	return current.scene_file_path != TITLE_SCENE_PATH
 
 
 # 清空三个容器并重新建满空槽，同时把已用容量计数归零。
@@ -122,6 +136,12 @@ func _count_valid(items : Array) -> int:
 func save_file() -> Error:
 	if _save_write_blocked :
 		push_warning("存档读取失败后的保护状态：请先处理损坏存档或调用 start_new_game() 再保存。")
+		return ERR_FILE_CANT_WRITE
+	# 正式存档缺失但存在替换备份：这是上次中断/恢复失败留下的唯一可恢复副本，禁止后续保存覆盖它。
+	if !FileAccess.file_exists(SAVE_PATH) and FileAccess.file_exists(SAVE_BAK_PATH) :
+		_save_write_blocked = true
+		save_load_error = ERR_FILE_CORRUPT
+		push_warning("检测到未恢复的旧存档备份，已阻止保存并保留 %s。" % SAVE_BAK_PATH)
 		return ERR_FILE_CANT_WRITE
 	var config : ConfigFile = ConfigFile.new()
 	config.set_value("info", "format_version", _save_format_version)
@@ -188,7 +208,9 @@ func save_file() -> Error:
 		if backup_created :
 			var restore_error : Error = dir.rename(SAVE_BAK_PATH.get_file(), SAVE_PATH.get_file())
 			if restore_error != OK :
-				push_warning("恢复原存档失败：%s (%s)" % [error_string(restore_error), SAVE_BAK_PATH])
+				_save_write_blocked = true
+				save_load_error = restore_error
+				push_warning("恢复原存档失败：%s (%s)；已阻止后续保存并保留旧存档备份。" % [error_string(restore_error), SAVE_BAK_PATH])
 		dir.remove(SAVE_TMP_PATH.get_file())
 		push_warning("替换存档失败：%s (%s)" % [error_string(rename_error), SAVE_PATH])
 		return rename_error
@@ -483,17 +505,6 @@ func load_file() -> Error:
 	player_previous_room = player_room
 	
 	var had_data_loss : bool = false
-	var armor_id : StringName = StringName(_read_string(config, "info", "armor", ""))
-	if armor_id != &"" :
-		player_armor = ItemDB.new_instance(armor_id)
-		if player_armor == null :
-			had_data_loss = true
-	var weapon_id : StringName = StringName(_read_string(config, "info", "weapon", ""))
-	if weapon_id != &"" :
-		player_weapon = ItemDB.new_instance(weapon_id)
-		if player_weapon == null :
-			had_data_loss = true
-	
 	# 按保存的原槽位恢复（允许空洞）；无效 ID 记录数据损失并阻止覆盖原存档。
 	for i : int in player_inventory.size() :
 		var id : StringName = StringName(_read_string(config, "inventory", str(i), ""))
@@ -503,7 +514,23 @@ func load_file() -> Error:
 				player_inventory[i] = item
 			else :
 				had_data_loss = true
-	
+
+	# 装备引用优先复用物品栏中同 ID 的同一对象，确保移除库存副本时能同步清除装备；不在物品栏时再按 ID 创建独立实例。
+	var armor_id : StringName = StringName(_read_string(config, "info", "armor", ""))
+	if armor_id != &"" :
+		player_armor = _find_inventory_item_by_id(armor_id)
+		if player_armor == null :
+			player_armor = ItemDB.new_instance(armor_id)
+		if player_armor == null :
+			had_data_loss = true
+	var weapon_id : StringName = StringName(_read_string(config, "info", "weapon", ""))
+	if weapon_id != &"" :
+		player_weapon = _find_inventory_item_by_id(weapon_id)
+		if player_weapon == null :
+			player_weapon = ItemDB.new_instance(weapon_id)
+		if player_weapon == null :
+			had_data_loss = true
+
 	for i : int in player_box_inventory.size() :
 		var id : StringName = StringName(_read_string(config, "box_inventory", str(i), ""))
 		if id != &"" :
@@ -588,6 +615,15 @@ func get_armor_name() -> String:
 	if is_instance_valid(player_armor) :
 		return str(player_armor._get_display_name())
 	return "NONE"
+
+
+# 按物品 ID 查找物品栏中第一个有效物品实例，供读档把装备引用绑定到库存副本。
+func _find_inventory_item_by_id(item_id : StringName) -> BaseItem:
+	for i : int in player_inventory.size() :
+		var item : BaseItem = player_inventory[i]
+		if is_instance_valid(item) and item._get_id() == item_id :
+			return item
+	return null
 
 
 # 物品离开物品栏或被替换时清除对应装备引用，避免出现“物品不在背包却仍生效/仍写回存档”的幽灵装备。
