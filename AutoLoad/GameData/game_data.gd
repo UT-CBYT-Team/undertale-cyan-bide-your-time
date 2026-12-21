@@ -2,7 +2,7 @@
 # 文件：AutoLoad/GameData/game_data.gd
 # 作用：全局玩家档案与存档读写（Autoload：GameData）。
 # 读码提示：玩家数值、装备、物品、电话都集中在这个单例中。
-# 读码提示：存档使用 ConfigFile 写到 user://save.ini；装备与物品只保存 ID，读档时经 ItemDB / TelephoneDB 重新创建实例。
+# 读码提示：存档使用 ConfigFile 写到 user://save.ini，并通过 format_version 处理新旧格式兼容；装备与物品只保存 ID，读档时经 ItemDB / TelephoneDB 重新创建实例。
 # ============================================================================
 #
 extends Node
@@ -18,11 +18,21 @@ const CORRUPT_SAVE_BACKUP_PATH : String = "user://save.ini.corrupt"
 const SAVE_BAK_PATH : String = "user://save.ini.bak"
 # 存档文件大小上限（字节）：避免解析超大存档耗尽内存或导致启动卡顿。
 const MAX_SAVE_FILE_BYTES : int = 64 * 1024
+# 存档格式版本：缺少 format_version 的旧存档按旧格式兼容读取，当前版本写出新的格式版本。
+const SAVE_FORMAT_VERSION : int = 2
+const LEGACY_SAVE_FORMAT_VERSION : int = 1
+# 存档 info 章节的字段白名单；未知字段与未知区段只在较新格式版本中保留。
+const SAVE_INFO_REQUIRED_KEYS = ["name", "lv", "maxhp", "hp", "exp", "next", "gold", "at", "df", "time", "room"]
+const SAVE_INFO_KNOWN_KEYS = ["name", "lv", "maxhp", "hp", "exp", "next", "gold", "at", "df", "time", "room", "armor", "weapon", "format_version"]
+const SAVE_CONTAINER_SECTIONS = ["inventory", "box_inventory", "telephone"]
 
 # 读档失败时发出，并保持 save_load_error / 覆盖保护直到显式调用 start_new_game()。
 signal save_load_failed(error: Error)
 var save_load_error : Error = OK
 var _save_write_blocked : bool = false
+# 当前内存中存档的格式版本，以及来自较新版本、当前版本不认识的字段/区段值（保存时原样写回，避免降级丢失）。
+var _save_format_version : int = SAVE_FORMAT_VERSION
+var _preserved_save_entries : Dictionary = {}
 
 
 # 玩家基础属性：名字、等级、生命、经验、金币、攻防、游玩时间与所在房间。
@@ -114,6 +124,7 @@ func save_file() -> Error:
 		push_warning("存档读取失败后的保护状态：请先处理损坏存档或调用 start_new_game() 再保存。")
 		return ERR_FILE_CANT_WRITE
 	var config : ConfigFile = ConfigFile.new()
+	config.set_value("info", "format_version", _save_format_version)
 	config.set_value("info", "name", player_name)
 	config.set_value("info", "lv", player_lv)
 	config.set_value("info", "maxhp", player_maxhp)
@@ -142,7 +153,13 @@ func save_file() -> Error:
 	for i : int in player_telephone.size() :
 		if is_instance_valid(player_telephone[i]) :
 			config.set_value("telephone", str(i), player_telephone[i]._get_id())
-	
+
+	# 写回较新版本存档中当前版本不认识的字段/区段/槽位，保证降级运行时不会静默丢弃它们。
+	for section : String in _preserved_save_entries :
+		var entries : Dictionary = _preserved_save_entries[section]
+		for key : String in entries :
+			config.set_value(section, key, entries[key])
+
 	var dir : DirAccess = DirAccess.open("user://")
 	if dir == null :
 		return ERR_FILE_CANT_OPEN
@@ -209,6 +226,8 @@ func _reset_stats_to_defaults() -> void:
 	player_previous_room = ""
 	player_armor = null
 	player_weapon = null
+	_save_format_version = SAVE_FORMAT_VERSION
+	_preserved_save_entries.clear()
 
 
 # 把玩家数值、装备与容器恢复为全新游戏默认值，并发放初始物品。
@@ -229,12 +248,18 @@ func _next_backup_path() -> String:
 	return "%s.%d" % [CORRUPT_SAVE_BACKUP_PATH, Time.get_ticks_usec()]
 
 
-# 显式开始新游戏：默认把现有存档（例如损坏存档）重命名为不覆盖既有备份的备份文件后重置全部玩家数据并解除保存保护。
+# 显式开始新游戏：清除可能残留的替换备份/临时存档，默认把现有存档（例如损坏存档）重命名为不覆盖既有备份的备份文件后重置全部玩家数据并解除保存保护。
 func start_new_game(backup_existing_save : bool = true) -> Error:
+	var dir : DirAccess = DirAccess.open("user://")
+	if dir == null :
+		return ERR_FILE_CANT_OPEN
+	# 开始新游戏即放弃旧进度：清除旧的替换备份与临时档，避免玩家未保存新档就退出时旧备份在下次启动被自动恢复。
+	for stale_path : String in [SAVE_BAK_PATH, SAVE_TMP_PATH] :
+		if FileAccess.file_exists(stale_path) :
+			var remove_error : Error = dir.remove(stale_path.get_file())
+			if remove_error != OK :
+				return remove_error
 	if backup_existing_save and FileAccess.file_exists(SAVE_PATH) :
-		var dir : DirAccess = DirAccess.open("user://")
-		if dir == null :
-			return ERR_FILE_CANT_OPEN
 		var backup_path : String = _next_backup_path()
 		var rename_error : Error = dir.rename(SAVE_PATH.get_file(), backup_path.get_file())
 		if rename_error != OK :
@@ -295,21 +320,36 @@ func _is_slot_key(key : String, limit : int) -> bool:
 	return str(slot) == key
 
 
-# 校验存档配置：保存时必写的全部 info 字段必须存在、类型正确且数值范围合法；容器键必须在固定槽位范围内，容器中的 ID 必须是字符串；未知章节或字段会被拒绝，避免下次保存时静默丢失数据。
+# 解析存档格式版本：缺少 format_version 的旧存档按旧格式兼容读取；非法版本（非正整数）返回 0。
+func _get_save_format_version(config : ConfigFile) -> int:
+	if !config.has_section_key("info", "format_version") :
+		return LEGACY_SAVE_FORMAT_VERSION
+	var value = config.get_value("info", "format_version")
+	if typeof(value) == TYPE_INT :
+		return int(value) if int(value) >= 1 else 0
+	if typeof(value) == TYPE_FLOAT and is_finite(float(value)) \
+		and float(value) >= 1.0 and floorf(float(value)) == float(value) :
+		return int(value)
+	return 0
+
+
+# 校验存档配置：全部 info 必写字段必须存在、类型正确且数值范围合法；容器键必须在固定槽位范围内且值为字符串。
+# 版本不高于当前格式时拒绝未知字段/区段，避免下次保存静默丢失；较新格式版本允许未知字段/区段与额外槽位，并在保存时原样保留。
 func _is_valid_save_config(config : ConfigFile) -> bool:
 	if !config.has_section("info") :
 		return false
-	var required_info_keys : Array[String] = ["name", "lv", "maxhp", "hp", "exp", "next", "gold", "at", "df", "time", "room"]
-	var allowed_info_keys : Array[String] = required_info_keys.duplicate()
-	allowed_info_keys.append_array(["armor", "weapon"])
+	var format_version : int = _get_save_format_version(config)
+	if format_version < LEGACY_SAVE_FORMAT_VERSION :
+		return false
+	var allow_unknown : bool = format_version > SAVE_FORMAT_VERSION
 	for key : String in config.get_section_keys("info") :
-		if !allowed_info_keys.has(key) :
+		if !SAVE_INFO_KNOWN_KEYS.has(key) and !allow_unknown :
 			return false
-	for key : String in required_info_keys :
+	for key : String in SAVE_INFO_REQUIRED_KEYS :
 		if !config.has_section_key("info", key) :
 			return false
 	for section : String in config.get_sections() :
-		if section not in ["info", "inventory", "box_inventory", "telephone"] :
+		if section not in ["info", "inventory", "box_inventory", "telephone"] and !allow_unknown :
 			return false
 	var name_value = config.get_value("info", "name")
 	var room_value = config.get_value("info", "room")
@@ -335,9 +375,41 @@ func _is_valid_save_config(config : ConfigFile) -> bool:
 		if config.has_section(section) :
 			var limit : int = _container_slot_limit(section)
 			for key : String in config.get_section_keys(section) :
-				if !_is_slot_key(key, limit) or !_is_text(config.get_value(section, key)) :
+				if !_is_slot_key(key, limit) :
+					if !allow_unknown :
+						return false
+					continue
+				if !_is_text(config.get_value(section, key)) :
 					return false
 	return true
+
+
+# 收集较新版本存档中当前版本不认识的字段、区段与容器键，保存时原样写回，避免降级覆盖时丢失数据。
+func _collect_preserved_save_entries(config : ConfigFile, format_version : int) -> Dictionary:
+	var preserved : Dictionary = {}
+	if format_version <= SAVE_FORMAT_VERSION :
+		return preserved
+	for section : String in config.get_sections() :
+		if section == "info" :
+			for key : String in config.get_section_keys(section) :
+				if !SAVE_INFO_KNOWN_KEYS.has(key) :
+					_preserve_save_entry(preserved, section, key, config.get_value(section, key))
+		elif section in SAVE_CONTAINER_SECTIONS :
+			var limit : int = _container_slot_limit(section)
+			for key : String in config.get_section_keys(section) :
+				if !_is_slot_key(key, limit) :
+					_preserve_save_entry(preserved, section, key, config.get_value(section, key))
+		else :
+			for key : String in config.get_section_keys(section) :
+				_preserve_save_entry(preserved, section, key, config.get_value(section, key))
+	return preserved
+
+
+func _preserve_save_entry(preserved : Dictionary, section : String, key : String, value) -> void:
+	if !preserved.has(section) :
+		preserved[section] = {}
+	var entries : Dictionary = preserved[section]
+	entries[key] = value
 
 
 # 读取 INI 并恢复玩家数据。没有存档时返回 OK 并保持当前状态；若存在未完成替换留下的备份则先恢复它；读档失败（解析失败、超大文件、字段缺失/类型或范围非法、存在无法识别的物品 ID）时记录错误、发出信号并阻止覆盖原存档，直到显式调用 start_new_game()。
@@ -389,6 +461,7 @@ func load_file() -> Error:
 		push_warning("读取存档失败：%s (%s)。已阻止覆盖原存档，直到调用 start_new_game() 备份并开启新游戏。" % [error_string(load_error), SAVE_PATH])
 		save_load_failed.emit(load_error)
 		return load_error
+	var save_format_version : int = _get_save_format_version(config)
 	# 先重置全部玩家字段与容器，避免缺失字段沿用本进程内存中的旧进度。
 	_reset_stats_to_defaults()
 	_reset_containers()
@@ -456,6 +529,8 @@ func load_file() -> Error:
 		push_warning("存档包含无法识别的物品/电话 ID，已保留原存档并阻止覆盖；请调用 start_new_game() 备份并开启新游戏。")
 		save_load_failed.emit(ERR_FILE_CORRUPT)
 		return ERR_FILE_CORRUPT
+	_save_format_version = maxi(SAVE_FORMAT_VERSION, save_format_version)
+	_preserved_save_entries = _collect_preserved_save_entries(config, save_format_version)
 	save_load_error = OK
 	_save_write_blocked = false
 	return OK
@@ -516,13 +591,13 @@ func get_armor_name() -> String:
 
 
 # 物品离开物品栏或被替换时清除对应装备引用，避免出现“物品不在背包却仍生效/仍写回存档”的幽灵装备。
+# 仅当装备引用指向被移除的同一个物品实例时才清除，避免误清同 ID 的其他副本。
 func _clear_equipment_reference(item : BaseItem) -> void:
 	if !is_instance_valid(item) :
 		return
-	var item_id : StringName = item._get_id()
-	if is_instance_valid(player_armor) and (player_armor == item or player_armor._get_id() == item_id) :
+	if is_instance_valid(player_armor) and player_armor == item :
 		player_armor = null
-	if is_instance_valid(player_weapon) and (player_weapon == item or player_weapon._get_id() == item_id) :
+	if is_instance_valid(player_weapon) and player_weapon == item :
 		player_weapon = null
 
 

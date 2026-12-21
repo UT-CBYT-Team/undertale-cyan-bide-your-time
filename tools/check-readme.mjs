@@ -3,6 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
+const ROOT_REAL = fs.realpathSync(ROOT);
 const manifest = JSON.parse(
   fs.readFileSync(path.join(ROOT, '.github/repo-standard.json'), 'utf8'),
 );
@@ -97,13 +98,24 @@ for (const item of checkedFiles) {
     const resolved = resolveLocalTarget(fromDir, rawTarget);
     if (!resolved) continue;
     assert.equal(resolved.error, undefined, `${item.rel}: ${resolved.error} (${rawTarget})`);
-    let stat;
+    let realPath = null;
+    let stat = null;
     try {
-      stat = fs.statSync(resolved.path);
+      realPath = fs.realpathSync(resolved.path);
+      stat = fs.statSync(realPath);
     } catch {
+      realPath = null;
       stat = null;
     }
-    assert.ok(stat && stat.isFile(), `${item.rel}: 断链 (${rawTarget})`);
+    assert.ok(realPath && stat && stat.isFile(), `${item.rel}: 断链 (${rawTarget})`);
+    const realRelative = path.relative(ROOT_REAL, realPath);
+    assert.ok(
+      realRelative !== '' &&
+        realRelative !== '..' &&
+        !realRelative.startsWith(`..${path.sep}`) &&
+        !path.isAbsolute(realRelative),
+      `${item.rel}: 链接指向仓库外 (${rawTarget})`,
+    );
     checkedLinks += 1;
   }
 }

@@ -12,8 +12,10 @@ extends OverworldTrigger
 @export var spawn_id : int = -1
 
 
-# 带淡入淡出切到目标场景，并只在切换被接受时把出生点编号交给 SceneManager；切换进行中忽略重复触发。
+# 带淡入淡出切到目标场景，并只在切换被接受时把出生点编号交给 SceneManager；切换进行中忽略重复触发，失败时向玩家反馈。
 func _on_trigger(_body : CharacterBody2D) -> void:
 	if SceneManager.animation_playing :
 		return
-	SceneManager.change_scene_animation_to_path(target_scene_filepath, true, true, spawn_id)
+	var result : Error = await SceneManager.change_scene_animation_to_path(target_scene_filepath, true, true, spawn_id)
+	if result != OK :
+		_report_transition_failure("场景切换失败，无法进入目标房间。", result)

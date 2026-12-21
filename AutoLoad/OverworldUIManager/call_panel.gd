@@ -34,24 +34,28 @@ func ui_show() -> void:
 	call_select = 0
 	selected = false
 
+	var labels : Array[Label] = []
+	for child : Node in v_box_container.get_children() :
+		if child is Label :
+			labels.append(child as Label)
 	_valid_slots.clear()
-	var labels : Array[Node] = v_box_container.get_children()
-	var index : int = 0
-	for label : Node in labels:
-		if label is Label :
-			if index < GameData.player_telephone.size() :
-				var telephone : BaseTelephone = GameData.player_telephone[index]
-				if is_instance_valid(telephone) :
-					label.text = telephone._get_display_name()
-					label.visible = true
-					_valid_slots.append(index)
-				else:
-					label.visible = false
-			else:
-				label.visible = false
-			index += 1
+	# 把有效电话的标签从前到后紧凑排列，隐藏剩余标签；_valid_slots 与可见行一一对应。
+	var row : int = 0
+	for slot : int in GameData.player_telephone.size() :
+		if row >= labels.size() :
+			break
+		var telephone : BaseTelephone = GameData.player_telephone[slot]
+		if !is_instance_valid(telephone) :
+			continue
+		var label : Label = labels[row]
+		label.text = telephone._get_display_name()
+		label.visible = true
+		_valid_slots.append(slot)
+		row += 1
+	for hidden_row : int in range(row, labels.size()) :
+		labels[hidden_row].visible = false
 	call_select = 0 if !_valid_slots.is_empty() else -1
-	# 可见 Label 按有效槽位紧凑排列，光标按可见行索引（call_select）定位，而不是原始槽位编号。
+	# 光标按紧凑排列后的可见行索引（call_select）定位，与标签行保持一致。
 	var selected_row : int = call_select if call_select >= 0 else 0
 	call_player_ui_soul.position = Vector2(27.0, 46.0 + selected_row * 32)
 

@@ -16,3 +16,13 @@ func _on_body_entered(body: Node2D) -> void:
 # 触发器钩子，默认空实现；EncounterTrigger 和 NextRoomTrigger 继承并重写它。
 func _on_trigger(body : CharacterBody2D) -> void:
 	pass
+
+
+# 场景切换失败时记录错误并通过全局对话框给出玩家可见反馈，避免触发后原地毫无反应。
+func _report_transition_failure(message : String, error : Error) -> void:
+	push_warning("%s（%s: %s）" % [message, error_string(error), str(error)])
+	if !is_instance_valid(OverworldDialogManager) :
+		return
+	OverworldDialogManager.dialog_add("[*]%s（%s）" % [message, error_string(error)])
+	if !OverworldDialogManager._started :
+		OverworldDialogManager.dialog_start()

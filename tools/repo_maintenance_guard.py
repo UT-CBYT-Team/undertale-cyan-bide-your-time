@@ -172,6 +172,8 @@ def allowlist(root: Path, revision: str = '', reader=None) -> dict:
     for key, value in data.items():
         if not isinstance(key, str) or not isinstance(value, dict):
             raise ValueError('安全例外清单格式无效')
+        if blocked_path(key):
+            raise ValueError('安全例外清单不得包含敏感路径：' + key)
         if not re.fullmatch(r'[0-9a-f]{64}', str(value.get('sha256', ''))) or not value.get('reason'):
             raise ValueError('安全例外须包含精确 sha256 与 reason；不支持通配符')
     return data
@@ -179,7 +181,7 @@ def allowlist(root: Path, revision: str = '', reader=None) -> dict:
 
 def scan_large_blob(path: str, oid: str, exceptions: dict) -> list[str]:
     """分块扫描超出内存预算的大对象，按规则与行号去重，不把整个对象载入内存。"""
-    errors: list[str] = []
+    found_errors: list[str] = []
     found: set[tuple[str, int]] = set()
     proc = subprocess.Popen(['git', 'cat-file', 'blob', oid], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     hasher = hashlib.sha256()
@@ -199,7 +201,7 @@ def scan_large_blob(path: str, oid: str, exceptions: dict) -> list[str]:
                     key = (rule, line)
                     if key not in found:
                         found.add(key)
-                        errors.append(f'{path}:{line}: {rule}')
+                        found_errors.append(f'{path}:{line}: {rule}')
             if len(buf) > overlap:
                 consumed = buf[:-overlap]
                 carry = buf[-overlap:]
@@ -212,11 +214,13 @@ def scan_large_blob(path: str, oid: str, exceptions: dict) -> list[str]:
         returncode = proc.wait()
     if returncode:
         raise ValueError('Git 大对象读取失败：' + oid)
-    entry = exceptions.get(path)
-    if entry and hasher.hexdigest() == entry['sha256']:
-        return []
+    errors: list[str] = []
+    # 敏感路径属于绝对禁止规则，不接受允许列表豁免；先于哈希例外记录。
     if blocked_path(path):
-        errors.insert(0, path + ': sensitive-path')
+        errors.append(path + ': sensitive-path')
+    entry = exceptions.get(path)
+    if not (entry and hasher.hexdigest() == entry['sha256']):
+        errors.extend(found_errors)
     return errors
 
 
@@ -233,12 +237,13 @@ def scan_blob(path: str, oid: str, exceptions: dict, seen: set[tuple[str, str]],
     if size > MAX_BLOB:
         return scan_large_blob(path, oid, exceptions)
     blob = reader.read(oid) if reader else git('cat-file', 'blob', oid)
-    entry = exceptions.get(path)
-    if entry and hashlib.sha256(blob).hexdigest() == entry['sha256']:
-        return []
     errors = []
+    # 敏感路径属于绝对禁止规则，不接受允许列表豁免；先于哈希例外记录。
     if check_path and blocked_path(path):
         errors.append(path + ': sensitive-path')
+    entry = exceptions.get(path)
+    if entry and hashlib.sha256(blob).hexdigest() == entry['sha256']:
+        return errors
     for rule, pattern in PATTERNS:
         match = pattern.search(blob)
         if match:
